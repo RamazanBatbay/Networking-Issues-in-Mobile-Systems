@@ -80,6 +80,46 @@ The system consists of three integrated tiers operating over a wireless boundary
 
 ---
 
+### 3.3. Safe Reads vs. Authoritative Writes
+
+1. **Read Operations (`GET /rates`, `GET /wallet`, `GET /transactions`)**:
+   - Safe and idempotent by definition (RFC 7231).
+   - Safe to retry automatically over unconfirmed or dropped mobile links.
+   - Served from local client cache when offline with clear freshness cues (`"Cached at HH:mm:ss"`).
+2. **Data-Changing Write Operations (`POST /trade/buy`, `POST /trade/sell`, `POST /wallet/fund`)**:
+   - Non-idempotent by default; alters authoritative financial balance.
+   - Require authoritative backend database ACID commit.
+   - Must never be retried silently without an identical `X-Idempotency-Key` (UUIDv4).
+
+---
+
+### 3.4. Architectural Policy on Offline Writes: Blocked vs. Queued
+
+> **Design Choice: Financial data-changing operations are BLOCKED while offline.**
+
+- **Rationale:** Exchange rates fluctuate dynamically based on market and NBP publications. Allowing silent background queuing of buy/sell orders while offline would execute transactions at stale or unexpected rates upon reconnection (currency arbitrage and slippage risk).
+- **Enforcement:** The mobile client disables buy/sell buttons in offline mode and displays an informative dialog: *"Offline: Currency transactions require an active, authoritative connection to the exchange service."* In accordance with the project specification, the system never claims success without server confirmation.
+
+---
+
+### 3.5. Network-Failure Scenarios & Expected Outcomes Matrix
+
+| Scenario | Trigger / Simulation | User-Visible State | Server Authoritative State | Expected Test Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| **Loss before Read** | Offline before `GET /rates` | Displays cached rates + yellow `"Offline (Cached)"` banner | No request received | Rates render from cache without crashing |
+| **Loss before Write** | Offline before `POST /trade` | "Buy" button blocked with offline notification | No DB transaction | Zero HTTP packets emitted; balances unchanged |
+| **Loss after Write (Committed)** | Sever link during ACK transit | UI warns: `"Connection interrupted. Verifying..."` | DB committed trade + saved response for `Key` | Reconnection retry returns 200 OK without double deduction |
+| **Loss after Write (Unreached)** | Drop uplink before server receives | UI notifies: `"Request unreached. Retrying..."` | DB untouched; key unseen | Retry commits trade exactly once |
+| **Request Timeout** | Server latency > 5.0s | Spinner aborts at 5.0s; prompts retry | Socket aborted by client | Client times out at 5.0s ($\pm 200\text{ms}$) |
+| **Delayed Response** | Latency 3.5s (< 5.0s) | Loading spinner for 3.5s, then normal success | Normal processing | Successfully completed without false timeout |
+| **Read Retry (Backoff)** | Dropped packets on `GET` | Brief delay (~3.5s), then clean display | Receives attempt #3 | Exactly 3 retries (1s, 2s) logged before display |
+| **Duplicate Request** | Repeated POST with identical Key | Displays normal success receipt | Skips deduction; returns stored receipt | Balance deducted exactly once |
+| **Concurrent Requests** | Rapid double-tap on Buy | 1st succeeds; 2nd rejected or deduplicated | DB isolated transaction avoids overdraft | Balance never drops below zero |
+| **Cached Freshness Cue** | Rate age > 15 min TTL | Yellow badge: `"Rates cached X min ago"` | NBP proxy returns fresh rate on refresh | Freshness cue properly alerts user to stale rates |
+| **Reconnection Sync** | Offline $\to$ Online transition | Toast: `"Back online. Data synced"` | Returns latest balance and rates | Data updates within 3.0s of reconnect |
+
+---
+
 ## 4. UML Diagrams
 
 ### 4.1. Use Case Diagram
