@@ -129,6 +129,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 - **M1 (Weeks 1–4)**: Analysis & Design Report, UML Diagrams, ERD, System Architecture, Network Scenario Specs.
   - [x] **Lab 01**: Project Setup, Architecture & Topic Decision ([lab01_architecture_and_risks.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab01_architecture_and_risks.md))
   - [x] **Lab 02**: Requirements, Network Scenarios & INFORM Strategy Analysis ([lab02_requirements_and_network_scenarios.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab02_requirements_and_network_scenarios.md))
+  - [x] **Lab 03**: Use Cases, Classes, Data Flow & SEARCH Strategy Analysis ([lab03_modelling_and_data_flow.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab03_modelling_and_data_flow.md))
 - **M2 (Weeks 5–8)**: Working Prototype (Mobile UI + Express Service + SQLite DB + Auth + Read/Write + NBP API Integration).
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
@@ -143,7 +144,8 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 ├── docs/                                        # Architectural reports, diagrams, and templates
 │   ├── M1_Conceptual_Design_Report.md           # M1 Full Design Report (Template formatted)
 │   ├── lab01_architecture_and_risks.md          # Lab 01 architecture & risk document
-│   └── lab02_requirements_and_network_scenarios.md # Lab 02 requirements & network scenario matrix
+│   ├── lab02_requirements_and_network_scenarios.md # Lab 02 requirements & network scenario matrix
+│   └── lab03_modelling_and_data_flow.md         # Lab 03 use cases, class diagrams & sequence flows
 ├── server/                                      # Node.js + Express TypeScript Web Service
 │   └── README.md
 ├── client/                                      # React Native / Expo Mobile Application

@@ -125,20 +125,30 @@ The system consists of three integrated tiers operating over a wireless boundary
 ### 4.1. Use Case Diagram
 
 ```mermaid
-graph TD
+flowchart TD
     User((Mobile User))
-    SystemAdmin((System / NBP API))
+    NBP((NBP Public API))
+    DB[(Authoritative DB)]
 
-    subgraph Mobile Currency Exchange System
+    subgraph Client Application Boundary
         UC1[F1: Register Account]
-        UC2[F2: Login & Authenticate]
-        UC3[F3: Fund Simulated Account]
-        UC4[F4: Browse Live NBP Rates]
-        UC5[F5: View Rate History]
-        UC6[F6/F7: Execute Buy / Sell Trade]
-        UC7[F8: View Wallet Balances]
-        UC8[F9: View Transaction Log]
-        UC9[F10: View Offline Cached Rates]
+        UC2[F2: Login & Obtain JWT]
+        UC3[F3: Simulated PLN Funding]
+        UC4[F4: Browse Live Rates]
+        UC5[F5: View Historical Trends]
+        UC6[F6: Buy Currency]
+        UC7[F7: Sell Currency]
+        UC8[F8: View Multi-Currency Wallet]
+        UC9[F9: View Transaction Ledger]
+        UC10[F10: Inspect Offline Cached Rates]
+        UC11[Reconnection & Outcome Discovery]
+    end
+
+    subgraph System Rules & Extensions
+        UC_Auth<<include>>
+        UC_Idempotent<<include>>
+        UC_CacheCheck<<include>>
+        UC_AtomicTx<<include>>
     end
 
     User --> UC1
@@ -150,71 +160,148 @@ graph TD
     User --> UC7
     User --> UC8
     User --> UC9
+    User --> UC10
+    User --> UC11
 
-    UC4 <--> SystemAdmin
-    UC5 <--> SystemAdmin
+    UC3 -.->|includes| UC_Auth
+    UC6 -.->|includes| UC_Auth
+    UC6 -.->|includes| UC_Idempotent
+    UC6 -.->|includes| UC_AtomicTx
+    UC7 -.->|includes| UC_Auth
+    UC7 -.->|includes| UC_Idempotent
+    UC7 -.->|includes| UC_AtomicTx
+
+    UC4 -.->|includes| UC_CacheCheck
+    UC4 <-->|proxy fetch| NBP
+    UC5 <-->|proxy fetch| NBP
+
+    UC1 <--> DB
+    UC2 <--> DB
+    UC3 <--> DB
+    UC6 <--> DB
+    UC7 <--> DB
+    UC8 <--> DB
+    UC9 <--> DB
+    UC11 <--> DB
 ```
+
+---
 
 ### 4.2. Class Diagram
 
 ```mermaid
 classDiagram
-    class MobileClient {
-        +String token
-        +Boolean isOnline
-        +fetchRates()
-        +executeTrade(tradeRequest)
-        +loadCachedRates()
+    %% MOBILE CLIENT TIER
+    class MobileApiClient {
+        -String authToken
+        -Integer timeoutMs = 5000
+        -Integer maxRetries = 3
+        +get(endpoint: String, options: RequestOptions): Promise~Response~
+        +postWithIdempotency(endpoint: String, payload: Object, key: String): Promise~Response~
     }
 
-    class NetworkManager {
-        +Integer timeoutMs = 5000
-        +Integer maxRetries = 3
-        +sendWithRetry(request)
-        +generateIdempotencyKey() String
+    class NetworkObserver {
+        -Boolean isConnected
+        -String connectionType
+        +subscribe(callback: Function): void
+        +isOnline(): Boolean
+        +triggerReconnectionSync(): void
     }
 
-    class LocalCacheStorage {
-        +saveRates(ratesJson, timestamp)
-        +getCachedRates() RatesData
-        +getFreshnessTimestamp() DateTime
+    class LocalRateCache {
+        -Storage localStore
+        -Number TTL_MS = 900000
+        +saveRates(rates: RateData, timestamp: Date): Promise~void~
+        +getCachedRates(): Promise~RateCacheEntry~
+        +isStale(timestamp: Date): Boolean
     }
 
-    class WebServiceAPI {
-        +registerUser(userData)
-        +authenticateUser(credentials)
-        +getLatestRates() RateResponse
-        +processTrade(tradeDTO, idempotencyKey) TradeResponse
+    class WalletStore {
+        -Map~String, Decimal~ balances
+        +updateBalances(newBalances: Map): void
+        +getBalance(currency: String): Decimal
     }
 
-    class IdempotencyEngine {
-        +checkKeyExists(key) Boolean
-        +storeResponse(key, responseJson)
-        +getCachedResponse(key) TradeResponse
+    class IdempotencyGenerator {
+        +generateKey(): String
     }
 
-    class NBPIntegrationService {
-        +fetchNBPTables() List~Rate~
-        +cacheNBPRates()
+    class UIViews {
+        +renderOfflineBanner(isOffline: Boolean, cachedAt: Date): void
+        +renderTradeResult(receipt: TransactionReceipt): void
+        +renderPendingRecoveryState(): void
+    }
+
+    MobileApiClient --> NetworkObserver : inspects state
+    MobileApiClient --> IdempotencyGenerator : obtains key
+    LocalRateCache <-- UIViews : reads offline
+    WalletStore <-- MobileApiClient : syncs authoritative data
+
+    %% WEB SERVICE BACKEND TIER
+    class WebServiceRouter {
+        +routeAuthRequests()
+        +routeRateRequests()
+        +routeTradeRequests()
+    }
+
+    class AuthMiddleware {
+        +verifyJwt(req: Request, res: Response, next: NextFunction): void
+    }
+
+    class IdempotencyMiddleware {
+        -IdempotencyRepository repo
+        +intercept(req: Request, res: Response, next: NextFunction): void
+        +recordSuccess(key: String, statusCode: Int, body: Object): Promise~void~
+    }
+
+    class TradeService {
+        -WalletRepository walletRepo
+        -TransactionRepository txRepo
+        -NBPProxyService nbpService
+        +executeBuy(userId: Int, currency: String, amount: Decimal, key: String): Promise~TradeReceipt~
+        +executeSell(userId: Int, currency: String, amount: Decimal, key: String): Promise~TradeReceipt~
+        +fundWallet(userId: Int, amountPln: Decimal): Promise~WalletBalances~
+    }
+
+    class NBPProxyService {
+        -Cache serverCache
+        +fetchCurrentRates(): Promise~List~Rate~~
+        +fetchHistoricalRates(currency: String, days: Int): Promise~HistorySeries~
+    }
+
+    class AuthoritativeDatabaseContext {
+        +beginTransaction(): DbTransaction
+        +commitTransaction(): void
+        +rollbackTransaction(): void
     }
 
     class WalletRepository {
-        +getBalance(userId, currency) Decimal
-        +updateBalanceAtomic(userId, currency, amount) Boolean
+        +getBalance(userId: Int, currency: String): Decimal
+        +updateBalanceAtomic(tx: DbTransaction, userId: Int, currency: String, delta: Decimal): void
     }
 
     class TransactionRepository {
-        +recordTransaction(txData) Transaction
-        +getHistory(userId) List~Transaction~
+        +recordTransaction(tx: DbTransaction, record: TransactionRecord): Int
+        +getHistoryByUser(userId: Int): List~TransactionRecord~
     }
 
-    MobileClient --> NetworkManager
-    MobileClient --> LocalCacheStorage
-    NetworkManager --> WebServiceAPI
-    WebServiceAPI --> IdempotencyEngine
-    WebServiceAPI --> NBPIntegrationService
-    WebServiceAPI --> WalletRepository
-    WebServiceAPI --> TransactionRepository
+    class IdempotencyRepository {
+        +findKey(key: String): IdempotencyEntry
+        +saveKey(key: String, userId: Int, path: String, status: Int, response: String): void
+    }
+
+    WebServiceRouter --> AuthMiddleware
+    WebServiceRouter --> IdempotencyMiddleware
+    IdempotencyMiddleware --> IdempotencyRepository
+    WebServiceRouter --> TradeService
+    TradeService --> NBPProxyService
+    TradeService --> AuthoritativeDatabaseContext
+    AuthoritativeDatabaseContext --> WalletRepository
+    AuthoritativeDatabaseContext --> TransactionRepository
+    AuthoritativeDatabaseContext --> IdempotencyRepository
+
+    %% CROSS-TIER BOUNDARY
+    MobileApiClient ..> WebServiceRouter : HTTP REST across Wireless Segment
 ```
 
 ---
@@ -338,6 +425,113 @@ The system architecture is structured to maintain strict boundaries between clie
                ▼
        [ Authoritative Relational DB ]
 ```
+
+### 6.2. Normal Read Sequence Flow (`GET /api/rates/latest`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant MobileApp as Mobile Client
+    participant LocalCache as Mobile Local Cache
+    participant Server as Web Service API
+    participant ServerCache as Server Rate Cache
+    participant NBP as NBP Public API
+
+    User->>MobileApp: Tap "Exchange Rates" Tab
+    MobileApp->>Server: GET /api/rates/latest (Bearer JWT)
+    
+    critical Check Server Rate Cache
+        Server->>ServerCache: getLatestCachedRates()
+        alt Server Cache Hit (Age < 1 hour)
+            ServerCache-->>Server: Cached Table A & C Rates
+        else Server Cache Miss / Expired
+            Server->>NBP: HTTP GET /api/exchangerates/tables/A/
+            NBP-->>Server: 200 OK (Official Rates JSON)
+            Server->>ServerCache: storeRates(rates, timestamp)
+        end
+    end
+
+    Server-->>MobileApp: 200 OK { rates: [...], serverTime: "2026-10-23T15:00:00Z" }
+    MobileApp->>LocalCache: saveRates(rates, serverTime)
+    MobileApp->>User: Render rates table with green "Live" badge
+```
+
+### 6.3. Authoritative Write Sequence Flow (`POST /api/trade/buy`)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant MobileApp as Mobile Client
+    participant AuthGuard as Auth Middleware
+    participant IdempGuard as Idempotency Middleware
+    participant TradeSvc as Trade Execution Service
+    participant DB as Authoritative Relational DB
+
+    User->>MobileApp: Enter "100 EUR" -> Press "Buy EUR"
+    MobileApp->>AuthGuard: POST /api/trade/buy (Key: "d9b2...", Body: { currency: "EUR", amount: 100 })
+    AuthGuard->>IdempGuard: Valid JWT -> Forward request
+
+    IdempGuard->>DB: SELECT * FROM idempotency_keys WHERE key = 'd9b2...'
+    alt Key already exists (Duplicate Request)
+        DB-->>IdempGuard: Existing record found
+        IdempGuard-->>MobileApp: 200 OK (Cached Authoritative Response)
+    else Key is new
+        IdempGuard->>TradeSvc: executeTrade(...)
+        critical ACID Transaction Execution
+            TradeSvc->>DB: BEGIN TRANSACTION
+            TradeSvc->>DB: Check balance & deduct 432.50 PLN
+            TradeSvc->>DB: Credit 100.00 EUR
+            TradeSvc->>DB: INSERT INTO transactions (...)
+            TradeSvc->>DB: INSERT INTO idempotency_keys (...)
+            TradeSvc->>DB: COMMIT TRANSACTION
+        end
+        TradeSvc-->>IdempGuard: TradeSuccessDTO
+        IdempGuard-->>MobileApp: 200 OK + Trade Receipt JSON
+    end
+    MobileApp->>User: Display success confirmation modal
+```
+
+### 6.4. Interrupted Action & Authoritative Outcome Discovery Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant MobileApp as Mobile Client
+    participant NetObserver as Network Observer
+    participant Server as Web Service API
+    participant DB as Authoritative Relational DB
+
+    User->>MobileApp: Confirm "Buy 100 EUR"
+    MobileApp->>Server: POST /api/trade/buy (Key: "k-999")
+    Server->>DB: COMMIT TRANSACTION (PLN deducted, EUR credited, key 'k-999' stored)
+    
+    Note over MobileApp,Server: ⚡ WIRELESS LINK DROPS! Response lost in flight.
+    Server--xMobileApp: 200 OK dropped by cellular network!
+
+    MobileApp->>MobileApp: Timeout at 5.0s -> Save intent { key: "k-999", state: "PENDING" }
+    MobileApp->>User: Show warning banner: "Network lost. Transaction pending verification..."
+
+    Note over User,NetObserver: Device regains connection
+    NetObserver->>MobileApp: OnNetworkRestored (online = true)
+    
+    critical Outcome Discovery Sequence
+        MobileApp->>Server: POST /api/trade/buy (Retry with SAME Key: "k-999")
+        Server->>DB: SELECT * FROM idempotency_keys WHERE key = 'k-999'
+        DB-->>Server: Stored outcome found (status = 200)
+        Note over Server: Server SKIPS balance deduction (Zero duplicate trade!)
+        Server-->>MobileApp: 200 OK (Original Trade Receipt JSON)
+    end
+
+    MobileApp->>MobileApp: Clear pending intent; update wallet store
+    MobileApp->>User: Show success checkmark: "Transaction confirmed: 100 EUR purchased."
+```
+
+### 6.5. Authoritative Decision Marker
+- **Authoritative Decider:** The **Server-Side Database and Trade Execution Service** is the sole decider of transaction success.
+- **Client Role:** The mobile client is an untrusted consumer of state. It never performs optimistic financial deductions. An operation is only confirmed when backed by a verified HTTP 200 OK receipt or stored idempotency record.
 
 ---
 
