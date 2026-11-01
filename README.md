@@ -147,8 +147,6 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 ├── README.md                                    # Primary project overview & lab documentation
 ├── docs/                                        # Architectural reports, diagrams, and templates
 │   ├── M1_Conceptual_Design_Report.pdf          # Official M1 Submission PDF (Template formatted)
-│   ├── M1_Conceptual_Design_Report.md           # M1 Full Design Report (Markdown)
-│   ├── M1_Conceptual_Design_Report.html         # M1 HTML Report Source
 │   ├── api_contract.md                          # Comprehensive REST API Specification
 │   ├── lab01_architecture_and_risks.md          # Lab 01 architecture & risk document
 │   ├── lab02_requirements_and_network_scenarios.md # Lab 02 requirements & network scenario matrix
@@ -162,9 +160,6 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │       ├── sequence_recovery.mermaid
 │       ├── sequence_write_idempotent.mermaid
 │       └── use_case.mermaid / .svg
-├── scripts/                                     # Utility & build scripts
-│   ├── render_diagrams.py                       # Renders docs/diagrams/*.mermaid to SVG
-│   └── generate_m1_report.py                    # PDF Report compilation script
 ├── server/                                      # Node.js + Express TypeScript Web Service
 │   └── README.md
 ├── client/                                      # React Native / Expo Mobile Application
