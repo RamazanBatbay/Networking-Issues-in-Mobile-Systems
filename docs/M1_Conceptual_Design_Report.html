@@ -210,7 +210,7 @@
     <div class="cover-university">University of Economics and Human Sciences in Warsaw</div>
 
     <div class="cover-subject">
-        <div class="cover-course">Network Issue in Mobile Systems</div>
+        <div class="cover-course">Network Issues in Mobile Systems</div>
         <div class="cover-project">"Mobile Currency Exchange System (Project A)"</div>
         <div class="cover-milestone">Milestone M1 Revision</div>
     </div>
@@ -231,7 +231,7 @@
 <!-- SECTION 1 & 2 -->
 <h1>1. General Information</h1>
 <p>
-This project document establishes the formal conceptual design, system modeling, database schema, REST API contract, and network resilience mechanisms for <strong>Project A: Mobile Currency Exchange System</strong> as part of the <em>Networking Issues in Mobile Systems</em> curriculum.
+This project document establishes the formal conceptual design, system modeling, database schema, REST API contract, and network resilience mechanisms for <strong>Project A: Mobile Currency Exchange System</strong> as part of the <em>Network Issues in Mobile Systems</em> curriculum.
 </p>
 <p>
 The core challenge in mobile distributed systems is the intrinsic unreliability of wireless links: cellular handover drops, unpredictable latency jitter, dead zones, and dropped response acknowledgments. This design details an authoritative architecture that guarantees strict financial data consistency and seamless user recovery under adverse conditions.
@@ -422,13 +422,13 @@ The use case model delineates user-facing interactions, backend services, extern
 <div class="diagram-title">UML Use Case Structure:</div>
 [Mobile User] ---> (F1: Register Account) ---------------------> [Authoritative DB]
               ---> (F2: Login & Obtain JWT) ------------------> [Authoritative DB]
-              ---> (F3: Simulated Funding) --<<include>> Auth -> [Authoritative DB]
-              ---> (F4: Browse Live Rates) --<<include>> Cache -> [NBP Public API]
+              ---> (F3: Simulated Funding) --&lt;&lt;include&gt;&gt; Auth -> [Authoritative DB]
+              ---> (F4: Browse Live Rates) --&lt;&lt;include&gt;&gt; Cache -> [NBP Public API]
               ---> (F5: Historical Rates) --------------------> [NBP Public API]
-              ---> (F6: Buy Currency) -----<<include>> Auth
-                                      -----<<include>> Idempotent Guard
-                                      -----<<include>> Atomic DB Tx -> [Authoritative DB]
-              ---> (F7: Sell Currency) ----<<include>> Idempotent Guard
+              ---> (F6: Buy Currency) -----&lt;&lt;include&gt;&gt; Auth
+                                      -----&lt;&lt;include&gt;&gt; Idempotent Guard
+                                      -----&lt;&lt;include&gt;&gt; Atomic DB Tx -> [Authoritative DB]
+              ---> (F7: Sell Currency) ----&lt;&lt;include&gt;&gt; Idempotent Guard
               ---> (F8: View Wallets) ------------------------> [Authoritative DB]
               ---> (F9: View Ledger) -------------------------> [Authoritative DB]
               ---> (F10: Offline Cached Inspection) ----------> [Local Storage]
@@ -445,7 +445,7 @@ The class diagram defines the structural organization of the client and service 
 | MOBILE CLIENT TIER                                                                |
 | - MobileApiClient: timeoutMs (5000), maxRetries (3), get(), postWithIdempotency() |
 | - NetworkObserver: isConnected, subscribe(), triggerReconnectionSync()            |
-| - LocalRateCache: localStore, TTL_MS (900000), saveRates(), getCachedRates()       |
+| - LocalRateCache: localStore, TTL_MS (900000), saveRates(), getCachedRates()      |
 | - WalletStore: balances Map, updateBalances(), getBalance()                       |
 | - IdempotencyGenerator: generateKey() (UUIDv4)                                    |
 | - UIViews: renderOfflineBanner(), renderTradeResult(), renderPendingState()       |
@@ -460,7 +460,7 @@ The class diagram defines the structural organization of the client and service 
 | - IdempotencyMiddleware: intercept(), recordSuccess()                             |
 | - TradeService: executeBuy(), executeSell(), fundWallet()                         |
 | - NBPProxyService: fetchCurrentRates(), fetchHistoricalRates()                    |
-| - AuthoritativeDbContext: beginTransaction(), commit(), rollback()               |
+| - AuthoritativeDbContext: beginTransaction(), commit(), rollback()                |
 | - WalletRepository: getBalance(), updateBalanceAtomic()                           |
 | - TransactionRepository: recordTransaction(), getHistoryByUser()                  |
 | - IdempotencyRepository: findKey(), saveKey()                                     |
@@ -678,16 +678,5 @@ The conceptual design for the Mobile Currency Exchange System establishes a robu
     <li><strong>Biometric Transaction Authorization:</strong> Mobile client authenticates trade executions using device biometric hardware (Fingerprint / FaceID).</li>
     <li><strong>Multi-Region Relational Replication:</strong> High-availability backend replication across cloud zones with automated failover.</li>
 </ul>
-<!--
-<h1>9. Sources</h1>
-<ol>
-    <li><strong>National Bank of Poland (NBP) Web API Documentation:</strong> <code>http://api.nbp.pl/</code></li>
-    <li><strong>IETF RFC 7231:</strong> <em>Hypertext Transfer Protocol (HTTP/1.1): Semantics and Content</em> (Section 8.1.3 Idempotent Methods).</li>
-    <li><strong>IETF Internet-Draft:</strong> <em>The Idempotency-Key HTTP Header Field</em> (<code>draft-ietf-httpapi-idempotency-key-04</code>).</li>
-    <li><strong>React Native NetInfo Documentation:</strong> <code>https://github.com/react-native-netinfo/react-native-netinfo</code></li>
-    <li><strong>Node.js & Express Security Best Practices:</strong> <code>https://expressjs.com/en/advanced/best-practice-security.html</code></li>
-    <li><strong>SQLite Transaction Documentation:</strong> <em>Isolation In SQLite & WAL Mode</em>, <code>https://www.sqlite.org/isolation.html</code></li>
-</ol> -->
-
 </body>
 </html>
