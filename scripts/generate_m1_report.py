@@ -1,5 +1,6 @@
 import subprocess
 import os
+import re
 import sys
 
 def main():
@@ -31,6 +32,18 @@ def main():
         margin: 0;
         padding: 0;
     }
+    @page wide {
+        size: A4 landscape;
+        margin: 18mm 22mm 18mm 22mm;
+        @bottom-right {
+            content: "Page " counter(page);
+            font-size: 9pt;
+            color: #666;
+        }
+    }
+    .wide-page {
+        page: wide;
+    }
     @page :first {
         @bottom-right { content: none; }
     }
@@ -54,7 +67,7 @@ def main():
         margin-top: 32mm;
     }
     .cover-course {
-        font-size: 24pt;
+        font-size: 20pt;
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.5px;
@@ -68,6 +81,14 @@ def main():
         font-style: italic;
         color: #0f172a;
         margin: 0 0 12px 0;
+    }
+    .cover-part {
+        font-size: 13pt;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: #475569;
+        margin: 0 0 10px 0;
     }
     .cover-milestone {
         font-size: 15pt;
@@ -105,7 +126,7 @@ def main():
     h1, h2, h3 {
         break-after: avoid;
     }
-    tr, .diagram-box, .code-box, .alert-box {
+    tr, figure, .code-box, .alert-box {
         break-inside: avoid;
     }
     h1 {
@@ -188,21 +209,37 @@ def main():
         overflow-x: auto;
         margin: 12px 0;
     }
-    .diagram-box {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
-        padding: 14px;
-        margin: 14px 0;
-        font-family: Consolas, monospace;
-        font-size: 8.5pt;
-        white-space: pre-wrap;
+    figure {
+        margin: 14px 0 18px 0;
+        text-align: center;
     }
-    .diagram-title {
-        font-weight: 700;
-        font-size: 9.5pt;
-        color: #1e3a8a;
-        margin-bottom: 8px;
+    figure svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 0 auto;
+    }
+    figure svg p {
+        margin: 0;
+        text-align: center;
+        line-height: normal;
+    }
+    figure.tall svg {
+        max-height: 190mm;
+    }
+    figure.wide-fit svg {
+        max-height: 130mm;
+    }
+    figcaption {
+        margin-top: 8px;
+        font-size: 9pt;
+        font-style: italic;
+        color: #475569;
+    }
+    .info-table td:first-child {
+        width: 170px;
+        font-weight: 600;
+        color: #475569;
     }
     ul, ol {
         margin: 0 0 12px 0;
@@ -220,8 +257,9 @@ def main():
     <div class="cover-university">University of Economics and Human Sciences in Warsaw</div>
 
     <div class="cover-subject">
-        <div class="cover-course">Network Issues in Mobile Systems</div>
+        <div class="cover-course">Networking Issues in Mobile Systems</div>
         <div class="cover-project">"Mobile Currency Exchange System (Project A)"</div>
+        <div class="cover-part">Part 1 – Conceptual Design</div>
         <div class="cover-milestone">Milestone M1 Revision</div>
     </div>
 
@@ -240,8 +278,21 @@ def main():
 
 <!-- SECTION 1 & 2 -->
 <h1>1. General Information</h1>
+<table class="info-table">
+    <thead>
+        <tr><th>Field</th><th>Details</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Project Name</td><td>Mobile Currency Exchange System (Project A)</td></tr>
+        <tr><td>Project Authors</td><td>Ramazan Batbay (Student ID: 54813)</td></tr>
+        <tr><td>Field of Study</td><td>Computer Science</td></tr>
+        <tr><td>Year / Semester</td><td>Academic Year 2026/2027, Semester 7</td></tr>
+        <tr><td>Supervisor</td><td>Prof. Marcin Kacprowicz</td></tr>
+        <tr><td>Submission Date</td><td>Week 04 – Milestone M1 Checkpoint</td></tr>
+    </tbody>
+</table>
 <p>
-This project document establishes the formal conceptual design, system modeling, database schema, REST API contract, and network resilience mechanisms for <strong>Project A: Mobile Currency Exchange System</strong> as part of the <em>Network Issues in Mobile Systems</em> curriculum.
+This project document establishes the formal conceptual design, system modeling, database schema, REST API contract, and network resilience mechanisms for <strong>Project A: Mobile Currency Exchange System</strong> as part of the <em>Networking Issues in Mobile Systems</em> curriculum.
 </p>
 <p>
 The core challenge in mobile distributed systems is the intrinsic unreliability of wireless links: cellular handover drops, unpredictable latency jitter, dead zones, and dropped response acknowledgments. This design details an authoritative architecture that guarantees strict financial data consistency and seamless user recovery under adverse conditions.
@@ -257,7 +308,7 @@ The objective is to architect and deliver an integrated mobile-service-database 
 The application treats network degradation as a primary operating condition rather than an edge-case failure, implementing explicit detection of connection loss, strict request timeouts (5.0s), exponential backoff retries for safe reads, client-side idempotency generation, and server-side duplicate transaction deduplication.
 </p>
 
-<h2>2.2. Project Scope & Tier Boundaries</h2>
+<h2>2.2. Project Scope</h2>
 <ul>
     <li><strong>Mobile Client Tier (React Native / Expo + TypeScript):</strong> Cross-platform UI interface, active network status observation (<code>@react-native-community/netinfo</code>), local SQLite/storage rate caching with freshness cues, UUIDv4 idempotency key generation, and offline action blocking.</li>
     <li><strong>Web Service Tier (Node.js + Express + TypeScript):</strong> Authoritative business logic, JWT authentication, NBP API rate proxying with in-memory caching, schema validation, and an Idempotency Middleware that intercepts repeated transactions to guarantee exact-once execution.</li>
@@ -342,12 +393,12 @@ The application treats network degradation as a primary operating condition rath
     </tbody>
 </table>
 
-<h2>3.2. Non-Functional & Mobile Network Requirements</h2>
+<h2>3.2. Non-Functional Requirements</h2>
 <table>
     <thead>
         <tr>
             <th style="width: 50px;">ID</th>
-            <th style="width: 170px;">Requirement</th>
+            <th style="width: 170px;">Name</th>
             <th>Description</th>
             <th style="width: 120px;">Category</th>
             <th style="width: 150px;">Target Metric</th>
@@ -422,74 +473,48 @@ The application treats network degradation as a primary operating condition rath
 </div>
 
 <!-- SECTION 4 -->
-<h1 style="margin-top: 46px;">4. UML Diagrams</h1>
+<h1>4. UML Diagrams</h1>
 
-<h2>4.1. UML Use Case Diagram</h2>
+<h2>4.1. Use Case Diagram</h2>
 <p>
 The use case model delineates user-facing interactions, backend services, external NBP data proxying, and core architectural rules (authentication, idempotency validation, cache inspection, and atomic database commits).
 </p>
-<div class="diagram-box">
-<div class="diagram-title">UML Use Case Structure:</div>
-[Mobile User] ---> (F1: Register Account) ---------------------> [Authoritative DB]
-              ---> (F2: Login & Obtain JWT) ------------------> [Authoritative DB]
-              ---> (F3: Simulated Funding) --&lt;&lt;include&gt;&gt; Auth -> [Authoritative DB]
-              ---> (F4: Browse Live Rates) --&lt;&lt;include&gt;&gt; Cache -> [NBP Public API]
-              ---> (F5: Historical Rates) --------------------> [NBP Public API]
-              ---> (F6: Buy Currency) -----&lt;&lt;include&gt;&gt; Auth
-                                      -----&lt;&lt;include&gt;&gt; Idempotent Guard
-                                      -----&lt;&lt;include&gt;&gt; Atomic DB Tx -> [Authoritative DB]
-              ---> (F7: Sell Currency) ----&lt;&lt;include&gt;&gt; Idempotent Guard
-              ---> (F8: View Wallets) ------------------------> [Authoritative DB]
-              ---> (F9: View Ledger) -------------------------> [Authoritative DB]
-              ---> (F10: Offline Cached Inspection) ----------> [Local Storage]
-              ---> (Outcome Discovery / Sync) ---------------> [Authoritative DB]
+<figure class="tall" data-src="diagrams/use_case.svg">
+{{svg:use_case}}
+<figcaption>Figure 1. Use case diagram: the mobile user, use cases F1–F10 and the included system rules.</figcaption>
+</figure>
+
+<div class="wide-page" style="break-before: page;">
+<h2>4.2. Class Diagram</h2>
+<p>
+The class diagram defines the structural organization of the client and service layers across the wireless network boundary. The <code>MobileApiClient</code> communicates with the <code>WebServiceRouter</code> over HTTP REST across the wireless segment; Figure 2 shows the mobile client tier and Figure 3 the web service tier.
+</p>
+<figure class="wide-fit" data-src="diagrams/class_diagram_client.svg">
+{{svg:class_diagram_client}}
+<figcaption>Figure 2. Class diagram: mobile client tier.</figcaption>
+</figure>
 </div>
 
-<h2 style="break-before: page;">4.2. Class Diagram (Mobile Client & Web Service)</h2>
-<p>
-The class diagram defines the structural organization of the client and service layers across the wireless network boundary:
-</p>
-<div class="diagram-box">
-<div class="diagram-title">Class Model Architecture:</div>
-+-----------------------------------------------------------------------------------+
-| MOBILE CLIENT TIER                                                                |
-| - MobileApiClient: timeoutMs (5000), maxRetries (3), get(), postWithIdempotency() |
-| - NetworkObserver: isConnected, subscribe(), triggerReconnectionSync()            |
-| - LocalRateCache: localStore, TTL_MS (900000), saveRates(), getCachedRates()      |
-| - WalletStore: balances Map, updateBalances(), getBalance()                       |
-| - IdempotencyGenerator: generateKey() (UUIDv4)                                    |
-| - UIViews: renderOfflineBanner(), renderTradeResult(), renderPendingState()       |
-+-----------------------------------------------------------------------------------+
-                                          |
-                      WIRELESS BOUNDARY: REST HTTP / JSON
-                                          v
-+-----------------------------------------------------------------------------------+
-| WEB SERVICE TIER                                                                  |
-| - WebServiceRouter: routeAuthRequests(), routeRateRequests(), routeTradeRequests()|
-| - AuthMiddleware: verifyJwt()                                                     |
-| - IdempotencyMiddleware: intercept(), recordSuccess()                             |
-| - TradeService: executeBuy(), executeSell(), fundWallet()                         |
-| - NBPProxyService: fetchCurrentRates(), fetchHistoricalRates()                    |
-| - AuthoritativeDbContext: beginTransaction(), commit(), rollback()                |
-| - WalletRepository: getBalance(), updateBalanceAtomic()                           |
-| - TransactionRepository: recordTransaction(), getHistoryByUser()                  |
-| - IdempotencyRepository: findKey(), saveKey()                                     |
-+-----------------------------------------------------------------------------------+
+<div class="wide-page" style="break-before: page;">
+<figure data-src="diagrams/class_diagram_service.svg">
+{{svg:class_diagram_service}}
+<figcaption>Figure 3. Class diagram: web service tier.</figcaption>
+</figure>
 </div>
 
 <!-- SECTION 5 -->
-<h1>5. Database Design (ERD & Data Dictionary)</h1>
+
+<div class="wide-page" style="break-before: page;">
+<h1>5. Database Design</h1>
 
 <h2>5.1. Entity-Relationship Diagram (ERD)</h2>
 <p>
 The database enforces strict third normal form (3NF) relational design with foreign key constraints, uniqueness rules, and check constraints to prevent race conditions or balance corruption.
 </p>
-<div class="diagram-box">
-<div class="diagram-title">ERD Relationship Structure:</div>
-[USERS] 1 ----- 0..* [WALLETS]           (1 User owns multiple Currency Wallets)
-[USERS] 1 ----- 0..* [TRANSACTIONS]       (1 User initiates multiple Transactions)
-[USERS] 1 ----- 0..* [IDEMPOTENCY_KEYS]   (1 User generates multiple Idempotency Keys)
-[IDEMPOTENCY_KEYS] 1 ----- 0..1 [TRANSACTIONS] (Each Trade references unique Idempotency Key)
+<figure data-src="diagrams/erd.svg">
+{{svg:erd}}
+<figcaption>Figure 4. Entity-relationship diagram: USERS, WALLETS, TRANSACTIONS and IDEMPOTENCY_KEYS.</figcaption>
+</figure>
 </div>
 
 <h2>5.2. Data Dictionary & Table Definitions</h2>
@@ -560,22 +585,13 @@ The database enforces strict third normal form (3NF) relational design with fore
 </table>
 
 <!-- SECTION 6 -->
-<h1>6. System Architecture & Logical Data Flow</h1>
+<h1>6. System Architecture</h1>
 
 <h2>6.1. Architecture Overview & Communication Path</h2>
-<div class="diagram-box">
-[Mobile Client App] <====== Wireless Link (Drops, Latency, 5.0s Timeout) ======> [Express Web Service Gateway]
-  - UI Views & Store                                                                - Auth Guard (JWT)
-  - NetInfo Observer                                                                - Idempotency Middleware
-  - SQLite Rate Cache                                                               - NBP Rate Proxy
-                                                                                          |
-                                           +----------------------------------------------+
-                                           |                                              |
-                                           v                                              v
-                              [Authoritative Database]                           [NBP Public API]
-                              - Users, Wallets (ACID)                            - Tables A & C Rates
-                              - Transactions & Keys
-</div>
+<figure class="tall" data-src="diagrams/architecture_overview.svg">
+{{svg:architecture_overview}}
+<figcaption>Figure 5. System architecture and logical data flow across the wireless segment.</figcaption>
+</figure>
 
 <h2>6.2. Authoritative Decision Marker</h2>
 <div class="alert-box">
@@ -618,9 +634,9 @@ The database enforces strict third normal form (3NF) relational design with fore
     <thead>
         <tr>
             <th style="width: 70px;">Stage</th>
-            <th>Description & Key Milestones</th>
-            <th style="width: 140px;">Target Milestone</th>
-            <th style="width: 130px;">Responsibility</th>
+            <th>Description</th>
+            <th style="width: 140px;">Deadline</th>
+            <th style="width: 130px;">Responsible Person</th>
         </tr>
     </thead>
     <tbody>
@@ -688,9 +704,28 @@ The conceptual design for the Mobile Currency Exchange System establishes a robu
     <li><strong>Biometric Transaction Authorization:</strong> Mobile client authenticates trade executions using device biometric hardware (Fingerprint / FaceID).</li>
     <li><strong>Multi-Region Relational Replication:</strong> High-availability backend replication across cloud zones with automated failover.</li>
 </ul>
+
+<h1>9. Sources</h1>
+<ol>
+    <li><strong>National Bank of Poland (NBP) Web API Documentation:</strong> <code>https://api.nbp.pl/</code></li>
+    <li><strong>IETF RFC 9110:</strong> <em>HTTP Semantics</em> (Section 9.2.2 Idempotent Methods), obsoleting RFC 7231.</li>
+    <li><strong>IETF Internet-Draft:</strong> <em>The Idempotency-Key HTTP Header Field</em> (<code>draft-ietf-httpapi-idempotency-key-header</code>).</li>
+    <li><strong>React Native NetInfo Documentation:</strong> <code>https://github.com/react-native-netinfo/react-native-netinfo</code></li>
+    <li><strong>Express Security Best Practices:</strong> <code>https://expressjs.com/en/advanced/best-practice-security.html</code></li>
+    <li><strong>SQLite Documentation:</strong> <em>Isolation In SQLite</em>, <code>https://www.sqlite.org/isolation.html</code></li>
+</ol>
 </body>
 </html>
 """
+
+    # Inline the diagrams rendered by scripts/render_diagrams.py
+    diagrams_dir = os.path.join(docs_dir, "diagrams")
+
+    def inline_svg(match):
+        with open(os.path.join(diagrams_dir, f"{match.group(1)}.svg"), encoding="utf-8") as f:
+            return f.read()
+
+    html_content = re.sub(r"\{\{svg:(\w+)\}\}", inline_svg, html_content)
 
     with open(html_path, "w", encoding="utf-8") as f:
         f.write(html_content)

@@ -1,8 +1,8 @@
 # Mobile Currency Exchange System (Project A)
 
 **University:** University of Economics and Human Sciences in Warsaw  
-**Course:** Network Issues in Mobile Systems  
-**Document:** Milestone M1 Revision — Conceptual Design Report  
+**Subject:** Networking Issues in Mobile Systems  
+**Part 1 – Conceptual Design** (Milestone M1 Revision)  
 **Supervisor:** Prof. Marcin Kacprowicz  
 **Author:** Ramazan Batbay / 54813  
 **Git Repository:** <https://github.com/RamazanBatbay/Network-Issues-in-Mobile>
@@ -11,7 +11,16 @@
 
 ## 1. General Information
 
-This project document establishes the formal conceptual design, system modeling, database schema, REST API contract, and network resilience mechanisms for **Project A: Mobile Currency Exchange System** as part of the *Network Issues in Mobile Systems* curriculum.
+| Field | Details |
+| :--- | :--- |
+| Project Name | Mobile Currency Exchange System (Project A) |
+| Project Authors | Ramazan Batbay (Student ID: 54813) |
+| Field of Study | Computer Science |
+| Year / Semester | Academic Year 2026/2027, Semester 5 |
+| Supervisor | Prof. Marcin Kacprowicz |
+| Submission Date | Week 04 – Milestone M1 Checkpoint |
+
+This project document establishes the formal conceptual design, system modeling, database schema, REST API contract, and network resilience mechanisms for **Project A: Mobile Currency Exchange System** as part of the *Networking Issues in Mobile Systems* curriculum.
 
 The core challenge in mobile distributed systems is the intrinsic unreliability of wireless links: cellular handover drops, unpredictable latency jitter, dead zones, and dropped response acknowledgments. This design details an authoritative architecture that guarantees strict financial data consistency and seamless user recovery under adverse conditions.
 
@@ -25,7 +34,7 @@ The objective is to architect and deliver an integrated mobile-service-database 
 
 The application treats network degradation as a primary operating condition rather than an edge-case failure, implementing explicit detection of connection loss, strict request timeouts (5.0s), exponential backoff retries for safe reads, client-side idempotency generation, and server-side duplicate transaction deduplication.
 
-### 2.2. Project Scope & Tier Boundaries
+### 2.2. Project Scope
 
 - **Mobile Client Tier (React Native / Expo + TypeScript):** Cross-platform UI interface, active network status observation (`@react-native-community/netinfo`), local SQLite/storage rate caching with freshness cues, UUIDv4 idempotency key generation, and offline action blocking.
 - **Web Service Tier (Node.js + Express + TypeScript):** Authoritative business logic, JWT authentication, NBP API rate proxying with in-memory caching, schema validation, and an Idempotency Middleware that intercepts repeated transactions to guarantee exact-once execution.
@@ -51,9 +60,9 @@ The application treats network degradation as a primary operating condition rath
 | **F9** | Transaction Audit Ledger | Chronological audit history of all funding, buy, and sell actions with transaction IDs, applied rates, timestamps, and idempotency references. | High |
 | **F10** | Offline Rate Inspection | When device network is severed, users can browse the most recently cached NBP rates with a prominent visual freshness/cached cue. | High |
 
-### 3.2. Non-Functional & Mobile Network Requirements
+### 3.2. Non-Functional Requirements
 
-| ID | Requirement | Description | Category | Target Metric |
+| ID | Name | Description | Category | Target Metric |
 | :--- | :--- | :--- | :--- | :--- |
 | **N1** | Normal Response Time | Rapid response under healthy 4G/5G/Wi-Fi wireless links. | Performance | p95 ≤ 2.0 s |
 | **N2** | Client Request Timeout | Strict client socket timeout to prevent indefinite UI freezing. | Network Resiliency | Strictly 5.0 s |
@@ -74,77 +83,37 @@ The application treats network degradation as a primary operating condition rath
 
 ## 4. UML Diagrams
 
-### 4.1. UML Use Case Diagram
+### 4.1. Use Case Diagram
 
 The use case model delineates user-facing interactions, backend services, external NBP data proxying, and core architectural rules (authentication, idempotency validation, cache inspection, and atomic database commits).
 
-**UML Use Case Structure:**
+![Use case diagram](diagrams/use_case.svg)
 
-```text
-[Mobile User] ---> (F1: Register Account) ---------------------> [Authoritative DB]
-              ---> (F2: Login & Obtain JWT) ------------------> [Authoritative DB]
-              ---> (F3: Simulated Funding) --<<include>> Auth -> [Authoritative DB]
-              ---> (F4: Browse Live Rates) --<<include>> Cache -> [NBP Public API]
-              ---> (F5: Historical Rates) --------------------> [NBP Public API]
-              ---> (F6: Buy Currency) -----<<include>> Auth
-                                      -----<<include>> Idempotent Guard
-                                      -----<<include>> Atomic DB Tx -> [Authoritative DB]
-              ---> (F7: Sell Currency) ----<<include>> Idempotent Guard
-              ---> (F8: View Wallets) ------------------------> [Authoritative DB]
-              ---> (F9: View Ledger) -------------------------> [Authoritative DB]
-              ---> (F10: Offline Cached Inspection) ----------> [Local Storage]
-              ---> (Outcome Discovery / Sync) ---------------> [Authoritative DB]
-```
+*Figure 1. Use case diagram: the mobile user, use cases F1–F10 and the included system rules.*
 
-### 4.2. Class Diagram (Mobile Client & Web Service)
+### 4.2. Class Diagram
 
-The class diagram defines the structural organization of the client and service layers across the wireless network boundary:
+The class diagram defines the structural organization of the client and service layers across the wireless network boundary. The `MobileApiClient` communicates with the `WebServiceRouter` over HTTP REST across the wireless segment; Figure 2 shows the mobile client tier and Figure 3 the web service tier.
 
-**Class Model Architecture:**
+![Class diagram](diagrams/class_diagram_client.svg)
 
-```text
-+-----------------------------------------------------------------------------------+
-| MOBILE CLIENT TIER                                                                |
-| - MobileApiClient: timeoutMs (5000), maxRetries (3), get(), postWithIdempotency() |
-| - NetworkObserver: isConnected, subscribe(), triggerReconnectionSync()            |
-| - LocalRateCache: localStore, TTL_MS (900000), saveRates(), getCachedRates()      |
-| - WalletStore: balances Map, updateBalances(), getBalance()                       |
-| - IdempotencyGenerator: generateKey() (UUIDv4)                                    |
-| - UIViews: renderOfflineBanner(), renderTradeResult(), renderPendingState()       |
-+-----------------------------------------------------------------------------------+
-                                          |
-                      WIRELESS BOUNDARY: REST HTTP / JSON
-                                          v
-+-----------------------------------------------------------------------------------+
-| WEB SERVICE TIER                                                                  |
-| - WebServiceRouter: routeAuthRequests(), routeRateRequests(), routeTradeRequests()|
-| - AuthMiddleware: verifyJwt()                                                     |
-| - IdempotencyMiddleware: intercept(), recordSuccess()                             |
-| - TradeService: executeBuy(), executeSell(), fundWallet()                         |
-| - NBPProxyService: fetchCurrentRates(), fetchHistoricalRates()                    |
-| - AuthoritativeDbContext: beginTransaction(), commit(), rollback()                |
-| - WalletRepository: getBalance(), updateBalanceAtomic()                           |
-| - TransactionRepository: recordTransaction(), getHistoryByUser()                  |
-| - IdempotencyRepository: findKey(), saveKey()                                     |
-+-----------------------------------------------------------------------------------+
-```
+*Figure 2. Class diagram: mobile client tier.*
+
+![Class diagram](diagrams/class_diagram_service.svg)
+
+*Figure 3. Class diagram: web service tier.*
 
 ---
 
-## 5. Database Design (ERD & Data Dictionary)
+## 5. Database Design
 
 ### 5.1. Entity-Relationship Diagram (ERD)
 
 The database enforces strict third normal form (3NF) relational design with foreign key constraints, uniqueness rules, and check constraints to prevent race conditions or balance corruption.
 
-**ERD Relationship Structure:**
+![Entity-relationship diagram](diagrams/erd.svg)
 
-```text
-[USERS] 1 ----- 0..* [WALLETS]           (1 User owns multiple Currency Wallets)
-[USERS] 1 ----- 0..* [TRANSACTIONS]       (1 User initiates multiple Transactions)
-[USERS] 1 ----- 0..* [IDEMPOTENCY_KEYS]   (1 User generates multiple Idempotency Keys)
-[IDEMPOTENCY_KEYS] 1 ----- 0..1 [TRANSACTIONS] (Each Trade references unique Idempotency Key)
-```
+*Figure 4. Entity-relationship diagram: USERS, WALLETS, TRANSACTIONS and IDEMPOTENCY_KEYS.*
 
 ### 5.2. Data Dictionary & Table Definitions
 
@@ -199,23 +168,13 @@ The database enforces strict third normal form (3NF) relational design with fore
 
 ---
 
-## 6. System Architecture & Logical Data Flow
+## 6. System Architecture
 
 ### 6.1. Architecture Overview & Communication Path
 
-```text
-[Mobile Client App] <====== Wireless Link (Drops, Latency, 5.0s Timeout) ======> [Express Web Service Gateway]
-  - UI Views & Store                                                                - Auth Guard (JWT)
-  - NetInfo Observer                                                                - Idempotency Middleware
-  - SQLite Rate Cache                                                               - NBP Rate Proxy
-                                                                                          |
-                                           +----------------------------------------------+
-                                           |                                              |
-                                           v                                              v
-                              [Authoritative Database]                           [NBP Public API]
-                              - Users, Wallets (ACID)                            - Tables A & C Rates
-                              - Transactions & Keys
-```
+![System architecture and logical data flow across the wireless segment.](diagrams/architecture_overview.svg)
+
+*Figure 5. System architecture and logical data flow across the wireless segment.*
 
 ### 6.2. Authoritative Decision Marker
 
@@ -251,7 +210,7 @@ The database enforces strict third normal form (3NF) relational design with fore
 
 ## 7. Project Implementation Plan
 
-| Stage | Description & Key Milestones | Target Milestone | Responsibility |
+| Stage | Description | Deadline | Responsible Person |
 | :--- | :--- | :--- | :--- |
 | **Stage 1** | Requirements analysis, conceptual design, M1 report, UML & ERD diagrams. | Week 04 (M1 Checkpoint) | Student Team |
 | **Stage 2** | Database initialization, Web Service skeleton (Express + TypeScript + JWT). | Week 05–06 | Student Team |
@@ -276,3 +235,14 @@ The conceptual design for the Mobile Currency Exchange System establishes a robu
 - **Automated Limit Orders:** Users queue conditional trade intents that execute automatically on the server when exchange rates cross pre-set parameters.
 - **Biometric Transaction Authorization:** Mobile client authenticates trade executions using device biometric hardware (Fingerprint / FaceID).
 - **Multi-Region Relational Replication:** High-availability backend replication across cloud zones with automated failover.
+
+---
+
+## 9. Sources
+
+1. **National Bank of Poland (NBP) Web API Documentation:** `https://api.nbp.pl/`
+2. **IETF RFC 9110:** *HTTP Semantics* (Section 9.2.2 Idempotent Methods), obsoleting RFC 7231.
+3. **IETF Internet-Draft:** *The Idempotency-Key HTTP Header Field* (`draft-ietf-httpapi-idempotency-key-header`).
+4. **React Native NetInfo Documentation:** `https://github.com/react-native-netinfo/react-native-netinfo`
+5. **Express Security Best Practices:** `https://expressjs.com/en/advanced/best-practice-security.html`
+6. **SQLite Documentation:** *Isolation In SQLite*, `https://www.sqlite.org/isolation.html`
