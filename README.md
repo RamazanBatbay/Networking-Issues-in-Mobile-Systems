@@ -2,7 +2,7 @@
 
 > **Course:** Networking Issues in Mobile Systems  
 > **Topic Choice:** Project A — Mobile Currency Exchange System  
-> **Repository:** `RamazanBatbay/Network-Issues-in-Mobile`  
+> **Repository:** `RamazanBatbay/Networking-Issues-in-Mobile-Systems`  
 
 ---
 
@@ -127,13 +127,13 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 ## 📅 7. Semester Project Roadmap (15 Lab Checkpoints)
 
 - **M1 (Weeks 1–4): Analysis & Design Checkpoint [COMPLETED]**
-  - [x] **Lab 01**: Project Setup, Architecture & Topic Decision ([lab01_architecture_and_risks.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab01_architecture_and_risks.md))
-  - [x] **Lab 02**: Requirements, Network Scenarios & INFORM Strategy Analysis ([lab02_requirements_and_network_scenarios.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab02_requirements_and_network_scenarios.md))
-  - [x] **Lab 03**: Use Cases, Classes, Data Flow & SEARCH Strategy Analysis ([lab03_modelling_and_data_flow.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab03_modelling_and_data_flow.md))
-  - [x] **Lab 04**: ERD, API Contract, Location Queries & Milestone M1 Submission ([lab04_erd_api_and_m1.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab04_erd_api_and_m1.md))
-  - [x] **M1 Final PDF Report**: [docs/M1_Conceptual_Design_Report.pdf](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/M1_Conceptual_Design_Report.pdf)
-  - [x] **M1 REST API Specification**: [docs/api_contract.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/api_contract.md)
-  - [x] **M1 Editable Diagrams**: [docs/diagrams/](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/diagrams/)
+  - [x] **Lab 01**: Project Setup, Architecture & Topic Decision ([lab01_architecture_and_risks.md](docs/lab01_architecture_and_risks.md))
+  - [x] **Lab 02**: Requirements, Network Scenarios & INFORM Strategy Analysis ([lab02_requirements_and_network_scenarios.md](docs/lab02_requirements_and_network_scenarios.md))
+  - [x] **Lab 03**: Use Cases, Classes, Data Flow & SEARCH Strategy Analysis ([lab03_modelling_and_data_flow.md](docs/lab03_modelling_and_data_flow.md))
+  - [x] **Lab 04**: ERD, API Contract, Location Queries & Milestone M1 Submission ([lab04_erd_api_and_m1.md](docs/lab04_erd_api_and_m1.md))
+  - [x] **M1 Final PDF Report**: [docs/M1_Conceptual_Design_Report.pdf](docs/M1_Conceptual_Design_Report.pdf)
+  - [x] **M1 REST API Specification**: [docs/api_contract.md](docs/api_contract.md)
+  - [x] **M1 Editable Diagrams**: [docs/diagrams/](docs/diagrams/)
 - **M2 (Weeks 5–8)**: Working Prototype (Mobile UI + Express Service + SQLite DB + Auth + Read/Write + NBP API Integration).
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
@@ -154,15 +154,16 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   ├── lab02_requirements_and_network_scenarios.md # Lab 02 requirements & network scenario matrix
 │   ├── lab03_modelling_and_data_flow.md         # Lab 03 use cases, class diagrams & sequence flows
 │   ├── lab04_erd_api_and_m1.md                  # Lab 04 ERD, API contract & location queries
-│   └── diagrams/                                # Editable diagram files (Mermaid)
-│       ├── architecture_overview.mermaid
-│       ├── class_diagram.mermaid
-│       ├── erd.mermaid
-│       ├── sequence_interrupted_recovery.mermaid
+│   └── diagrams/                                # Editable diagram files (Mermaid) + rendered SVGs
+│       ├── architecture_overview.mermaid / .svg
+│       ├── class_diagram.mermaid                # rendered as class_diagram_client.svg + class_diagram_service.svg
+│       ├── erd.mermaid / .svg
 │       ├── sequence_read.mermaid
+│       ├── sequence_recovery.mermaid
 │       ├── sequence_write_idempotent.mermaid
-│       └── use_case.mermaid
+│       └── use_case.mermaid / .svg
 ├── scripts/                                     # Utility & build scripts
+│   ├── render_diagrams.py                       # Renders docs/diagrams/*.mermaid to SVG
 │   └── generate_m1_report.py                    # PDF Report compilation script
 ├── server/                                      # Node.js + Express TypeScript Web Service
 │   └── README.md

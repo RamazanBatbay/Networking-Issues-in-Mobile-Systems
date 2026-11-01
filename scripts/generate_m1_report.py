@@ -273,7 +273,7 @@ def main():
         <div class="cover-name">Ramazan Batbay / 54813</div>
     </div>
 
-    <div class="cover-repo">Git Repository: <a href="https://github.com/RamazanBatbay/Network-Issues-in-Mobile">https://github.com/RamazanBatbay/Network-Issues-in-Mobile</a></div>
+    <div class="cover-repo">Git Repository: <a href="https://github.com/RamazanBatbay/Networking-Issues-in-Mobile-Systems">https://github.com/RamazanBatbay/Networking-Issues-in-Mobile-Systems</a></div>
 </div>
 
 <!-- SECTION 1 & 2 -->

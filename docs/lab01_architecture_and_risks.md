@@ -2,7 +2,7 @@
 
 **Course:** Networking Issues in Mobile Systems  
 **Project Choice:** Project A — Mobile Currency Exchange System  
-**Repository:** `RamazanBatbay/Network-Issues-in-Mobile`  
+**Repository:** `RamazanBatbay/Networking-Issues-in-Mobile-Systems`  
 
 ---
 

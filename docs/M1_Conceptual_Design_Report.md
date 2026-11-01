@@ -5,7 +5,7 @@
 **Part 1 – Conceptual Design** (Milestone M1 Revision)  
 **Supervisor:** Prof. Marcin Kacprowicz  
 **Author:** Ramazan Batbay / 54813  
-**Git Repository:** <https://github.com/RamazanBatbay/Network-Issues-in-Mobile>
+**Git Repository:** <https://github.com/RamazanBatbay/Networking-Issues-in-Mobile-Systems>
 
 ---
 
@@ -16,7 +16,7 @@
 | Project Name | Mobile Currency Exchange System (Project A) |
 | Project Authors | Ramazan Batbay (Student ID: 54813) |
 | Field of Study | Computer Science |
-| Year / Semester | Academic Year 2026/2027, Semester 5 |
+| Year / Semester | Academic Year 2026/2027, Semester 7 |
 | Supervisor | Prof. Marcin Kacprowicz |
 | Submission Date | Week 04 – Milestone M1 Checkpoint |
 
