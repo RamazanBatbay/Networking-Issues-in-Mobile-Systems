@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant MobileApp as Mobile Client
+    participant LocalCache as Mobile Local Cache
+    participant Server as Web Service API
+    participant ServerCache as Server Rate Cache
+    participant NBP as NBP Public API
+
+    User->>MobileApp: Tap "Exchange Rates" Tab
+    MobileApp->>Server: GET /api/rates/latest (Bearer JWT)
+    
+    critical Check Server Rate Cache
+        Server->>ServerCache: getLatestCachedRates()
+        alt Server Cache Hit (Age < 1 hour)
+            ServerCache-->>Server: Cached Table A & C Rates
+        else Server Cache Miss / Expired
+            Server->>NBP: HTTP GET /api/exchangerates/tables/A/
+            NBP-->>Server: 200 OK (Official Rates JSON)
+            Server->>ServerCache: storeRates(rates, timestamp)
+        end
+    end
+
+    Server-->>MobileApp: 200 OK { rates: [...], serverTime: "2026-11-01T13:15:00Z" }
+    MobileApp->>LocalCache: saveRates(rates, serverTime)
+    MobileApp->>User: Render rates table with green "Live" badge
+

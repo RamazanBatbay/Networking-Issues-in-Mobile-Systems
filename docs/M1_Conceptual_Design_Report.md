@@ -533,6 +533,24 @@ sequenceDiagram
 - **Authoritative Decider:** The **Server-Side Database and Trade Execution Service** is the sole decider of transaction success.
 - **Client Role:** The mobile client is an untrusted consumer of state. It never performs optimistic financial deductions. An operation is only confirmed when backed by a verified HTTP 200 OK receipt or stored idempotency record.
 
+### 6.6. Service Operations & REST API Contract Outline
+
+The Web Service exposes a RESTful JSON API secured with JWT Bearer authentication. All data-changing requests mandate an `X-Idempotency-Key` (UUIDv4) header.
+
+| Endpoint | Method | Auth | Idempotency Key | Description |
+| :--- | :---: | :---: | :---: | :--- |
+| `/api/auth/register` | `POST` | No | Optional | Register new user account; initializes empty wallet (`0.00 PLN`). |
+| `/api/auth/login` | `POST` | No | No | Authenticate user; returns signed JWT session token (24h). |
+| `/api/rates/latest` | `GET` | No | No | Fetch official NBP Table A & C foreign exchange rates with server timestamp. |
+| `/api/rates/history` | `GET` | No | No | Retrieve 7-day / 30-day historical exchange rate series. |
+| `/api/wallet/balances` | `GET` | Yes | No | Fetch multi-currency wallet balances and total portfolio value in PLN. |
+| `/api/wallet/fund` | `POST` | Yes | **Required** | Fund simulated base account with virtual PLN. |
+| `/api/trade/buy` | `POST` | Yes | **Required** | Convert PLN to target foreign currency (EUR, USD, GBP, CHF). |
+| `/api/trade/sell` | `POST` | Yes | **Required** | Convert foreign currency back into PLN base currency. |
+| `/api/transactions/history` | `GET` | Yes | No | Fetch chronological transaction audit ledger with rates and idempotency keys. |
+
+*(For complete schemas, request/response payloads, and error codes, see `docs/api_contract.md`)*.
+
 ---
 
 ## 7. Project Implementation Plan

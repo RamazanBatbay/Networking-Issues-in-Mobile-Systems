@@ -1,0 +1,321 @@
+# Mobile Currency Exchange System — REST API Specification (Contract)
+
+**Protocol:** HTTP/1.1 over TLS (HTTPS)  
+**Data Format:** JSON (`application/json; charset=utf-8`)  
+**Base URL:** `/api`  
+**Authentication Scheme:** HTTP Bearer Authentication (RFC 6750) via JSON Web Tokens (JWT)  
+**Duplicate Protection:** IETF Draft `X-Idempotency-Key` Header (UUIDv4)  
+
+---
+
+## 📋 Global HTTP Headers
+
+| Header | Required For | Data Type | Description |
+| :--- | :--- | :--- | :--- |
+| `Content-Type` | All `POST`/`PUT` | String | Must be `application/json`. |
+| `Authorization` | Protected endpoints | String | Format: `Bearer <token>`. |
+| `X-Idempotency-Key`| All data-changing `POST` | String (UUIDv4) | Unique per transaction attempt to prevent duplicate execution across network re-transmissions. |
+| `X-Client-Timestamp`| All requests | String (ISO 8601)| Device local time for clock drift and latency audit. |
+
+---
+
+## 🔒 1. Authentication Endpoints
+
+### 1.1. Register Account
+`POST /api/auth/register`
+
+- **Description:** Registers a new user and automatically initializes an empty base currency wallet (`0.00 PLN`).
+- **Idempotency:** Safe / Idempotent on email uniqueness.
+
+#### Request Body:
+```json
+{
+  "email": "student@vizja.pl",
+  "password": "Password123!",
+  "fullName": "Student User"
+}
+```
+
+#### Responses:
+- **`201 Created`**: User registered successfully.
+  ```json
+  {
+    "userId": 1,
+    "email": "student@vizja.pl",
+    "fullName": "Student User",
+    "createdAt": "2026-11-01T13:00:00.000Z"
+  }
+  ```
+- **`400 Bad Request`**: Validation error (e.g., password < 8 characters, invalid email format).
+- **`409 Conflict`**: Email already registered.
+
+---
+
+### 1.2. User Login
+`POST /api/auth/login`
+
+- **Description:** Verifies credentials and returns a signed JWT session token valid for 24 hours.
+
+#### Request Body:
+```json
+{
+  "email": "student@vizja.pl",
+  "password": "Password123!"
+}
+```
+
+#### Responses:
+- **`200 OK`**: Login successful.
+  ```json
+  {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expiresIn": 86400,
+    "user": {
+      "id": 1,
+      "email": "student@vizja.pl",
+      "fullName": "Student User"
+    }
+  }
+  ```
+- **`401 Unauthorized`**: Invalid credentials.
+
+---
+
+## 💱 2. Exchange Rates Endpoints (NBP Proxy)
+
+### 2.1. Get Latest Rates
+`GET /api/rates/latest`
+
+- **Description:** Returns the latest foreign exchange rates for EUR, USD, GBP, CHF against PLN retrieved from the National Bank of Poland (NBP API Tables A and C).
+- **Caching Policy:** Server caches NBP response with a 1-hour TTL. Mobile client caches with a 15-minute TTL.
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "source": "National Bank of Poland (NBP)",
+    "publicationDate": "2026-10-31",
+    "serverTimestamp": "2026-11-01T13:15:00.000Z",
+    "rates": [
+      {
+        "currency": "Euro",
+        "code": "EUR",
+        "buyRate": 4.3120,
+        "sellRate": 4.3990,
+        "midRate": 4.3555
+      },
+      {
+        "currency": "US Dollar",
+        "code": "USD",
+        "buyRate": 3.9850,
+        "sellRate": 4.0650,
+        "midRate": 4.0250
+      },
+      {
+        "currency": "British Pound",
+        "code": "GBP",
+        "buyRate": 5.1200,
+        "sellRate": 5.2230,
+        "midRate": 5.1715
+      },
+      {
+        "currency": "Swiss Franc",
+        "code": "CHF",
+        "buyRate": 4.5800,
+        "sellRate": 4.6720,
+        "midRate": 4.6260
+      }
+    ]
+  }
+  ```
+- **`503 Service Unavailable`**: NBP API is unreachable and no server cache exists.
+
+---
+
+### 2.2. Get Historical Rates
+`GET /api/rates/history`
+
+- **Query Parameters:**
+  - `currency` (required): ISO code (`EUR`, `USD`, `GBP`, `CHF`).
+  - `days` (optional, default `30`): Integer (e.g., 7, 30, 90).
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "currency": "EUR",
+    "startDate": "2026-10-02",
+    "endDate": "2026-11-01",
+    "points": [
+      { "date": "2026-10-02", "rate": 4.2980 },
+      { "date": "2026-10-03", "rate": 4.3015 },
+      { "date": "2026-11-01", "rate": 4.3555 }
+    ]
+  }
+  ```
+
+---
+
+## 💰 3. Virtual Wallet Endpoints
+
+### 3.1. Get Wallet Balances
+`GET /api/wallet/balances`
+
+- **Authentication:** Required (`Bearer <token>`).
+- **Description:** Returns the authenticated user's current authoritative balances across all currencies and computes the total portfolio value in PLN.
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "userId": 1,
+    "portfolioTotalPln": 2500.00,
+    "wallets": [
+      { "currency": "PLN", "balance": 2064.45 },
+      { "currency": "EUR", "balance": 100.00 },
+      { "currency": "USD", "balance": 0.00 },
+      { "currency": "GBP", "balance": 0.00 },
+      { "currency": "CHF", "balance": 0.00 }
+    ],
+    "lastSyncedAt": "2026-11-01T13:20:00.000Z"
+  }
+  ```
+
+---
+
+### 3.2. Simulated Account Funding
+`POST /api/wallet/fund`
+
+- **Authentication:** Required (`Bearer <token>`).
+- **Headers:** `X-Idempotency-Key: <UUIDv4>` (Mandatory).
+- **Description:** Adds virtual simulated PLN to the user's account.
+
+#### Request Body:
+```json
+{
+  "amountPln": 2500.00
+}
+```
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "transactionId": 101,
+    "transactionType": "FUND",
+    "currency": "PLN",
+    "amountFunded": 2500.00,
+    "newBalance": 2500.00,
+    "simulated": true,
+    "executedAt": "2026-11-01T13:20:00.000Z"
+  }
+  ```
+- **`400 Bad Request`**: `{"error": "Funding amount must be greater than zero."}`
+- **`428 Precondition Required`**: Missing `X-Idempotency-Key` header.
+
+---
+
+## 🔄 4. Currency Trading Endpoints
+
+### 4.1. Buy Foreign Currency
+`POST /api/trade/buy`
+
+- **Authentication:** Required (`Bearer <token>`).
+- **Headers:** `X-Idempotency-Key: <UUIDv4>` (Mandatory).
+- **Description:** Deducts PLN and credits target foreign currency at current authoritative NBP sell rate.
+
+#### Request Body:
+```json
+{
+  "targetCurrency": "EUR",
+  "targetAmount": 100.00
+}
+```
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "transactionId": 102,
+    "transactionType": "BUY",
+    "sourceCurrency": "PLN",
+    "sourceAmountDeducted": 435.55,
+    "targetCurrency": "EUR",
+    "targetAmountCredited": 100.00,
+    "appliedRate": 4.3555,
+    "newBalances": {
+      "PLN": 2064.45,
+      "EUR": 100.00
+    },
+    "idempotencyKey": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "executedAt": "2026-11-01T13:25:00.000Z"
+  }
+  ```
+- **`400 Bad Request`**: `{"error": "Insufficient PLN balance for this transaction."}`
+- **`409 Conflict`**: `{"error": "Idempotency key was previously used with a different request payload."}`
+- **`428 Precondition Required`**: Missing `X-Idempotency-Key` header.
+
+---
+
+### 4.2. Sell Foreign Currency
+`POST /api/trade/sell`
+
+- **Authentication:** Required (`Bearer <token>`).
+- **Headers:** `X-Idempotency-Key: <UUIDv4>` (Mandatory).
+- **Description:** Deducts foreign currency and credits PLN at current authoritative NBP buy rate.
+
+#### Request Body:
+```json
+{
+  "sourceCurrency": "EUR",
+  "sourceAmount": 50.00
+}
+```
+
+#### Responses:
+- **`200 OK`**: Returns trade confirmation receipt and updated balances.
+- **`400 Bad Request`**: `{"error": "Insufficient EUR balance to sell."}`
+
+---
+
+## 📜 5. Transaction Audit Ledger
+
+### 5.1. List Transactions
+`GET /api/transactions/history`
+
+- **Authentication:** Required (`Bearer <token>`).
+- **Query Parameters:** `page` (default 1), `limit` (default 20).
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "totalCount": 2,
+    "page": 1,
+    "transactions": [
+      {
+        "id": 102,
+        "type": "BUY",
+        "sourceCurrency": "PLN",
+        "sourceAmount": 435.55,
+        "targetCurrency": "EUR",
+        "targetAmount": 100.00,
+        "exchangeRate": 4.3555,
+        "idempotencyKey": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+        "executedAt": "2026-11-01T13:25:00.000Z"
+      },
+      {
+        "id": 101,
+        "type": "FUND",
+        "sourceCurrency": "PLN",
+        "sourceAmount": 2500.00,
+        "targetCurrency": "PLN",
+        "targetAmount": 2500.00,
+        "exchangeRate": 1.0000,
+        "idempotencyKey": "e8a93cf2-11c2-48df-9b24-91fc4d221801",
+        "executedAt": "2026-11-01T13:20:00.000Z"
+      }
+    ]
+  }
+  ```
+

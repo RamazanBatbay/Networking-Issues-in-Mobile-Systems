@@ -1,0 +1,44 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant MobileApp as Mobile Client
+    participant IdempGen as Idempotency Engine (Client)
+    participant AuthGuard as Auth Middleware
+    participant IdempGuard as Idempotency Middleware (Server)
+    participant TradeSvc as Trade Execution Service
+    participant DB as Authoritative Relational DB
+
+    User->>MobileApp: Enter "100 EUR" -> Press "Buy EUR"
+    MobileApp->>IdempGen: generateKey() -> UUIDv4 "d9b2..."
+    MobileApp->>MobileApp: Lock UI button & start 5.0s timeout timer
+
+    MobileApp->>AuthGuard: POST /api/trade/buy<br/>Header: X-Idempotency-Key: d9b2...<br/>Body: { currency: "EUR", amount: 100 }
+    AuthGuard->>AuthGuard: Verify JWT signature & extract userId
+    AuthGuard->>IdempGuard: Forward authenticated request
+
+    IdempGuard->>DB: SELECT * FROM idempotency_keys WHERE key = 'd9b2...'
+    alt Key already exists (Duplicate Request)
+        DB-->>IdempGuard: Existing record found { status: 200, body: {...} }
+        IdempGuard-->>MobileApp: 200 OK (Cached Authoritative Response)
+    else Key is new (First Execution)
+        DB-->>IdempGuard: null
+        IdempGuard->>TradeSvc: executeTrade(userId, "EUR", 100, "d9b2...")
+        
+        critical ACID Transaction Execution
+            TradeSvc->>DB: BEGIN TRANSACTION (SERIALIZABLE)
+            TradeSvc->>DB: SELECT balance FROM wallets WHERE user_id = 1 AND currency = 'PLN'
+            DB-->>TradeSvc: balance = 2,500.00 PLN (Cost = 435.55 PLN -> Sufficient)
+            TradeSvc->>DB: UPDATE wallets SET balance = balance - 435.55 WHERE currency = 'PLN'
+            TradeSvc->>DB: UPDATE wallets SET balance = balance + 100.00 WHERE currency = 'EUR'
+            TradeSvc->>DB: INSERT INTO transactions (type, source, target, rate, key) VALUES (...)
+            TradeSvc->>DB: INSERT INTO idempotency_keys (key, user_id, status, body) VALUES (...)
+            TradeSvc->>DB: COMMIT TRANSACTION
+        end
+
+        TradeSvc-->>IdempGuard: TradeSuccessDTO { txId: 102, newPln: 2064.45, newEur: 100.00 }
+        IdempGuard-->>MobileApp: 200 OK + Trade Receipt JSON
+    end
+
+    MobileApp->>MobileApp: Clear timeout timer & update local wallet balances
+    MobileApp->>User: Display success confirmation modal
+

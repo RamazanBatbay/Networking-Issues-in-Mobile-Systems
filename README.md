@@ -126,10 +126,14 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 
 ## 📅 7. Semester Project Roadmap (15 Lab Checkpoints)
 
-- **M1 (Weeks 1–4)**: Analysis & Design Report, UML Diagrams, ERD, System Architecture, Network Scenario Specs.
+- **M1 (Weeks 1–4): Analysis & Design Checkpoint [COMPLETED]**
   - [x] **Lab 01**: Project Setup, Architecture & Topic Decision ([lab01_architecture_and_risks.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab01_architecture_and_risks.md))
   - [x] **Lab 02**: Requirements, Network Scenarios & INFORM Strategy Analysis ([lab02_requirements_and_network_scenarios.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab02_requirements_and_network_scenarios.md))
   - [x] **Lab 03**: Use Cases, Classes, Data Flow & SEARCH Strategy Analysis ([lab03_modelling_and_data_flow.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab03_modelling_and_data_flow.md))
+  - [x] **Lab 04**: ERD, API Contract, Location Queries & Milestone M1 Submission ([lab04_erd_api_and_m1.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/lab04_erd_api_and_m1.md))
+  - [x] **M1 Final PDF Report**: [docs/M1_Conceptual_Design_Report.pdf](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/M1_Conceptual_Design_Report.pdf)
+  - [x] **M1 REST API Specification**: [docs/api_contract.md](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/api_contract.md)
+  - [x] **M1 Editable Diagrams**: [docs/diagrams/](file:///d:/Kyoshi/Dosyalar/VIZJA/5%20net/Network-Issues-in-Mobile/docs/diagrams/)
 - **M2 (Weeks 5–8)**: Working Prototype (Mobile UI + Express Service + SQLite DB + Auth + Read/Write + NBP API Integration).
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
@@ -142,10 +146,24 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 .
 ├── README.md                                    # Primary project overview & lab documentation
 ├── docs/                                        # Architectural reports, diagrams, and templates
-│   ├── M1_Conceptual_Design_Report.md           # M1 Full Design Report (Template formatted)
+│   ├── M1_Conceptual_Design_Report.pdf          # Official M1 Submission PDF (Template formatted)
+│   ├── M1_Conceptual_Design_Report.md           # M1 Full Design Report (Markdown)
+│   ├── M1_Conceptual_Design_Report.html         # M1 HTML Report Source
+│   ├── api_contract.md                          # Comprehensive REST API Specification
 │   ├── lab01_architecture_and_risks.md          # Lab 01 architecture & risk document
 │   ├── lab02_requirements_and_network_scenarios.md # Lab 02 requirements & network scenario matrix
-│   └── lab03_modelling_and_data_flow.md         # Lab 03 use cases, class diagrams & sequence flows
+│   ├── lab03_modelling_and_data_flow.md         # Lab 03 use cases, class diagrams & sequence flows
+│   ├── lab04_erd_api_and_m1.md                  # Lab 04 ERD, API contract & location queries
+│   └── diagrams/                                # Editable diagram files (Mermaid)
+│       ├── architecture_overview.mermaid
+│       ├── class_diagram.mermaid
+│       ├── erd.mermaid
+│       ├── sequence_interrupted_recovery.mermaid
+│       ├── sequence_read.mermaid
+│       ├── sequence_write_idempotent.mermaid
+│       └── use_case.mermaid
+├── scripts/                                     # Utility & build scripts
+│   └── generate_m1_report.py                    # PDF Report compilation script
 ├── server/                                      # Node.js + Express TypeScript Web Service
 │   └── README.md
 ├── client/                                      # React Native / Expo Mobile Application

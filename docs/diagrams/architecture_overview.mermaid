@@ -1,0 +1,40 @@
+flowchart TB
+    subgraph ClientTier["Mobile Client Tier (React Native / Expo)"]
+        UI["UI Screens & Components"]
+        NetObs["Network Observer (@react-native-community/netinfo)"]
+        Cache["Local Rate Cache (SQLite / AsyncStorage)"]
+        IdempGen["Idempotency Engine (UUIDv4)"]
+        Http["Mobile API Client (Axios / Timeout 5s / Exponential Retry)"]
+        UI --> Http
+        UI --> Cache
+        NetObs --> Http
+        IdempGen --> Http
+    end
+
+    subgraph WirelessBoundary["Wireless Segment Boundary (Cellular 4G/5G / Wi-Fi)"]
+        direction LR
+        WL["Latency / Packet Drops / 5.0s Timeout / Disconnections"]
+    end
+
+    subgraph ServiceTier["Web Service Tier (Node.js + Express TypeScript)"]
+        Router["REST API Router (/api)"]
+        AuthMiddleware["JWT Authentication Guard"]
+        IdempMiddleware["Idempotency Deduplication Guard"]
+        RateSvc["Rate Service & Server Cache"]
+        TradeSvc["Trade & Wallet Execution Service"]
+        Router --> AuthMiddleware
+        AuthMiddleware --> IdempMiddleware
+        IdempMiddleware --> TradeSvc
+        Router --> RateSvc
+    end
+
+    subgraph DataTier["Data Tier & External Services"]
+        DB[("Authoritative Relational DB\n(Users, Wallets, Transactions, Idempotency Keys)")]
+        NBP["National Bank of Poland (NBP API)\nhttp://api.nbp.pl/"]
+        TradeSvc -->|ACID Transactions| DB
+        RateSvc -->|Hourly Rate Sync| NBP
+    end
+
+    Http <==>|HTTP / HTTPS| WirelessBoundary
+    WirelessBoundary <==> Router
+

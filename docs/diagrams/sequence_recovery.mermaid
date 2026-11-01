@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant MobileApp as Mobile Client
+    participant NetObserver as Network Observer
+    participant Server as Web Service API
+    participant DB as Authoritative Relational DB
+
+    User->>MobileApp: Confirm "Buy 100 EUR"
+    MobileApp->>Server: POST /api/trade/buy (Key: "k-999")
+    Server->>DB: COMMIT TRANSACTION (PLN deducted, EUR credited, key 'k-999' stored)
+    
+    Note over MobileApp,Server: ⚡ WIRELESS LINK DROPS! Response lost in flight.
+    Server--xMobileApp: 200 OK dropped by cellular network!
+
+    MobileApp->>MobileApp: Timeout at 5.0s -> Save intent { key: "k-999", state: "PENDING" }
+    MobileApp->>User: Show warning banner: "Network lost. Transaction pending verification..."
+
+    Note over User,NetObserver: Device regains connection
+    NetObserver->>MobileApp: OnNetworkRestored (online = true)
+    
+    critical Outcome Discovery Sequence
+        MobileApp->>Server: POST /api/trade/buy (Retry with SAME Key: "k-999")
+        Server->>DB: SELECT * FROM idempotency_keys WHERE key = 'k-999'
+        DB-->>Server: Stored outcome found (status = 200)
+        Note over Server: Server SKIPS balance deduction (Zero duplicate trade!)
+        Server-->>MobileApp: 200 OK (Original Trade Receipt JSON)
+    end
+
+    MobileApp->>MobileApp: Clear pending intent; update wallet store
+    MobileApp->>User: Show success checkmark: "Transaction confirmed: 100 EUR purchased."
+

@@ -1,0 +1,113 @@
+classDiagram
+    %% MOBILE CLIENT TIER
+    class MobileApiClient {
+        -String authToken
+        -Integer timeoutMs = 5000
+        -Integer maxRetries = 3
+        +get(endpoint: String, options: RequestOptions): Promise~Response~
+        +postWithIdempotency(endpoint: String, payload: Object, key: String): Promise~Response~
+    }
+
+    class NetworkObserver {
+        -Boolean isConnected
+        -String connectionType
+        +subscribe(callback: Function): void
+        +isOnline(): Boolean
+        +triggerReconnectionSync(): void
+    }
+
+    class LocalRateCache {
+        -Storage localStore
+        -Number TTL_MS = 900000
+        +saveRates(rates: RateData, timestamp: Date): Promise~void~
+        +getCachedRates(): Promise~RateCacheEntry~
+        +isStale(timestamp: Date): Boolean
+    }
+
+    class WalletStore {
+        -Map~String, Decimal~ balances
+        +updateBalances(newBalances: Map): void
+        +getBalance(currency: String): Decimal
+    }
+
+    class IdempotencyGenerator {
+        +generateKey(): String
+    }
+
+    class UIViews {
+        +renderOfflineBanner(isOffline: Boolean, cachedAt: Date): void
+        +renderTradeResult(receipt: TransactionReceipt): void
+        +renderPendingRecoveryState(): void
+    }
+
+    MobileApiClient --> NetworkObserver : inspects state
+    MobileApiClient --> IdempotencyGenerator : obtains key
+    LocalRateCache <-- UIViews : reads offline
+    WalletStore <-- MobileApiClient : syncs authoritative data
+
+    %% WEB SERVICE BACKEND TIER
+    class WebServiceRouter {
+        +routeAuthRequests()
+        +routeRateRequests()
+        +routeTradeRequests()
+    }
+
+    class AuthMiddleware {
+        +verifyJwt(req: Request, res: Response, next: NextFunction): void
+    }
+
+    class IdempotencyMiddleware {
+        -IdempotencyRepository repo
+        +intercept(req: Request, res: Response, next: NextFunction): void
+        +recordSuccess(key: String, statusCode: Int, body: Object): Promise~void~
+    }
+
+    class TradeService {
+        -WalletRepository walletRepo
+        -TransactionRepository txRepo
+        -NBPProxyService nbpService
+        +executeBuy(userId: Int, currency: String, amount: Decimal, key: String): Promise~TradeReceipt~
+        +executeSell(userId: Int, currency: String, amount: Decimal, key: String): Promise~TradeReceipt~
+        +fundWallet(userId: Int, amountPln: Decimal): Promise~WalletBalances~
+    }
+
+    class NBPProxyService {
+        -Cache serverCache
+        +fetchCurrentRates(): Promise~List~Rate~~
+        +fetchHistoricalRates(currency: String, days: Int): Promise~HistorySeries~
+    }
+
+    class AuthoritativeDatabaseContext {
+        +beginTransaction(): DbTransaction
+        +commitTransaction(): void
+        +rollbackTransaction(): void
+    }
+
+    class WalletRepository {
+        +getBalance(userId: Int, currency: String): Decimal
+        +updateBalanceAtomic(tx: DbTransaction, userId: Int, currency: String, delta: Decimal): void
+    }
+
+    class TransactionRepository {
+        +recordTransaction(tx: DbTransaction, record: TransactionRecord): Int
+        +getHistoryByUser(userId: Int): List~TransactionRecord~
+    }
+
+    class IdempotencyRepository {
+        +findKey(key: String): IdempotencyEntry
+        +saveKey(key: String, userId: Int, path: String, status: Int, response: String): void
+    }
+
+    WebServiceRouter --> AuthMiddleware
+    WebServiceRouter --> IdempotencyMiddleware
+    IdempotencyMiddleware --> IdempotencyRepository
+    WebServiceRouter --> TradeService
+    TradeService --> NBPProxyService
+    TradeService --> AuthoritativeDatabaseContext
+    AuthoritativeDatabaseContext --> WalletRepository
+    AuthoritativeDatabaseContext --> TransactionRepository
+    AuthoritativeDatabaseContext --> IdempotencyRepository
+
+    %% CROSS-TIER BOUNDARY
+    MobileApiClient ..> WebServiceRouter : HTTP REST across Wireless Segment
+

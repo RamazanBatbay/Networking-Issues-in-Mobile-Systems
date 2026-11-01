@@ -1,0 +1,46 @@
+erDiagram
+    USERS ||--o{ WALLETS : owns
+    USERS ||--o{ TRANSACTIONS : initiates
+    USERS ||--o{ IDEMPOTENCY_KEYS : generates
+
+    USERS {
+        INTEGER id PK "Auto-increment primary key"
+        VARCHAR(255) email UK "Unique user login email"
+        VARCHAR(255) password_hash "BCrypt hashed password (cost 10)"
+        VARCHAR(255) full_name "User legal / display name"
+        TIMESTAMP created_at "Account registration timestamp"
+        TIMESTAMP updated_at "Account profile update timestamp"
+    }
+
+    WALLETS {
+        INTEGER id PK "Auto-increment primary key"
+        INTEGER user_id FK "References USERS(id) ON DELETE CASCADE"
+        VARCHAR(3) currency_code "ISO 4217 code: PLN, EUR, USD, GBP, CHF"
+        NUMERIC(14_4) balance "Currency balance, CHECK (balance >= 0)"
+        TIMESTAMP updated_at "Last balance alteration timestamp"
+    }
+
+    TRANSACTIONS {
+        INTEGER id PK "Auto-increment primary key"
+        INTEGER user_id FK "References USERS(id) ON DELETE CASCADE"
+        VARCHAR(10) transaction_type "CHECK in ('FUND', 'BUY', 'SELL')"
+        VARCHAR(3) source_currency "ISO currency debited"
+        NUMERIC(14_4) source_amount "Exact amount debited"
+        VARCHAR(3) target_currency "ISO currency credited"
+        NUMERIC(14_4) target_amount "Exact amount credited"
+        NUMERIC(10_6) exchange_rate "Authoritative NBP rate applied"
+        VARCHAR(64) idempotency_key UK "References IDEMPOTENCY_KEYS(key)"
+        TIMESTAMP executed_at "Authoritative server commit timestamp"
+    }
+
+    IDEMPOTENCY_KEYS {
+        VARCHAR(64) key PK "Client UUIDv4 token"
+        INTEGER user_id FK "References USERS(id)"
+        VARCHAR(255) request_path "API route: /api/trade/buy, etc."
+        VARCHAR(64) request_hash "SHA-256 hash of JSON request body"
+        INTEGER status_code "HTTP response status code: 200, 400"
+        TEXT response_body "Stored JSON response payload"
+        TIMESTAMP created_at "First processing timestamp"
+        TIMESTAMP expires_at "Record expiry timestamp (24h TTL)"
+    }
+
