@@ -1,0 +1,26 @@
+{
+  "name": "currency-exchange-server",
+  "version": "1.0.0",
+  "description": "Authoritative backend service for Mobile Currency Exchange System (Network-Resilient)",
+  "main": "src/app.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/app.js",
+    "seed": "node src/db/seed.js",
+    "test": "node test_foundation.js"
+  },
+  "keywords": [
+    "mobile-networking",
+    "currency-exchange",
+    "idempotency",
+    "resilience",
+    "sqlite",
+    "nbp-api"
+  ],
+  "author": "Ramazan Batbay",
+  "license": "ISC",
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
+

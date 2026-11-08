@@ -134,7 +134,17 @@ A primary requirement of this project is **explicit handling of unreliable mobil
   - [x] **M1 Final PDF Report**: [docs/M1_Conceptual_Design_Report.pdf](docs/M1_Conceptual_Design_Report.pdf)
   - [x] **M1 REST API Specification**: [docs/api_contract.md](docs/api_contract.md)
   - [x] **M1 Editable Diagrams**: [docs/diagrams/](docs/diagrams/)
-- **M2 (Weeks 5–8)**: Working Prototype (Mobile UI + Express Service + SQLite DB + Auth + Read/Write + NBP API Integration).
+- **M2 (Weeks 5–8): Working Client/Server Prototype [IN PROGRESS]**
+  - [x] **Lab 05**: Web Service & Database Foundation ([lab05_service_and_database_foundation.md](docs/lab05_service_and_database_foundation.md))
+    - Schema & SQLite database engine (`node:sqlite` WAL mode, strict foreign keys)
+    - Complete Read Path (`GET /api/rates/latest` with 15m `Cache-Control` freshness cue)
+    - Complete Write Path (`POST /api/wallet/fund` with `X-Idempotency-Key` deduplication)
+    - Full currency trade write path (`POST /api/trade/buy` & `POST /api/trade/sell`)
+    - Service boundary input validation & error reporting (400, 401, 409, 428)
+    - 24-test automated integration test suite (`server/test_foundation.js`)
+  - [ ] **Lab 06**: Mobile Client and Service Communication
+  - [ ] **Lab 07**: Registration, Login and Authorisation (Mobile Client Flow)
+  - [ ] **Lab 08**: External Data or Location Data and M2 Prototype Submission
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
 
@@ -144,6 +154,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 
 ```
 .
+├── .gitignore                                   # Ignore secrets (.env), SQLite databases (*.db), node_modules
 ├── README.md                                    # Primary project overview & lab documentation
 ├── docs/                                        # Architectural reports, diagrams, and templates
 │   ├── M1_Conceptual_Design_Report.pdf          # Official M1 Submission PDF (Template formatted)
@@ -152,6 +163,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   ├── lab02_requirements_and_network_scenarios.md # Lab 02 requirements & network scenario matrix
 │   ├── lab03_modelling_and_data_flow.md         # Lab 03 use cases, class diagrams & sequence flows
 │   ├── lab04_erd_api_and_m1.md                  # Lab 04 ERD, API contract & location queries
+│   ├── lab05_service_and_database_foundation.md # Lab 05 Service & DB foundation & query cost analysis
 │   └── diagrams/                                # Editable diagram files (Mermaid) + rendered SVGs
 │       ├── architecture_overview.mermaid / .svg
 │       ├── class_diagram.mermaid                # rendered as class_diagram_client.svg + class_diagram_service.svg
@@ -160,8 +172,20 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │       ├── sequence_recovery.mermaid
 │       ├── sequence_write_idempotent.mermaid
 │       └── use_case.mermaid / .svg
-├── server/                                      # Node.js + Express TypeScript Web Service
-│   └── README.md
+├── server/                                      # Authoritative Web Service & Relational Database Tier
+│   ├── .env.example                             # Environment variable template (Secrets kept out of Git)
+│   ├── package.json                             # Server scripts (start, seed, test)
+│   ├── README.md                                # Server setup, endpoint documentation, and startup steps
+│   ├── test_foundation.js                       # 24-test automated integration test suite
+│   └── src/
+│       ├── app.js                               # Server entry point & assembly
+│       ├── config.js                            # Server configuration & constants
+│       ├── router.js                            # HTTP request routing & CORS handler
+│       ├── controllers/                         # Auth, Rate, Wallet, Trade controllers
+│       ├── db/                                  # SQLite connection, schema.sql, seed.js
+│       ├── middleware/                          # Auth (JWT), Idempotency, Validator
+│       ├── services/                            # RateService, WalletService, TradeService
+│       └── utils/                               # Crypto (scrypt, HMAC JWT, UUIDv4)
 ├── client/                                      # React Native / Expo Mobile Application
 │   └── README.md
 └── tests/                                       # Integration & Network-Failure Test Scripts
