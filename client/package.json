@@ -1,0 +1,17 @@
+{
+  "name": "currency-exchange-mobile-client",
+  "version": "1.0.0",
+  "description": "Mobile Client Tier for Mobile Currency Exchange System",
+  "main": "src/services/apiClient.js",
+  "scripts": {
+    "test": "node test_client_communication.js"
+  },
+  "keywords": [
+    "mobile",
+    "currency-exchange",
+    "network-resilient",
+    "idempotency"
+  ],
+  "author": "Ramazan Batbay",
+  "license": "ISC"
+}

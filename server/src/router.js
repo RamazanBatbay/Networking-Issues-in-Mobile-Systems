@@ -1,8 +1,13 @@
 /**
  * HTTP Router & Dispatcher Module
  * Built with node:http for zero external dependency execution.
- * Implements CORS, JSON parsing, middleware pipeline, and route dispatching.
+ * Implements CORS, JSON parsing, middleware pipeline, static mobile client serving, and route dispatching.
  */
+const fs = require('node:fs');
+const path = require('node:path');
+
+const CLIENT_PUBLIC_DIR = path.resolve(__dirname, '../../client/public');
+
 function createRouter({ authController, rateController, walletController, tradeController, authMiddleware, idempotencyMiddleware, validator }) {
   return function handleRequest(req, res) {
     // 1. CORS Headers
@@ -21,7 +26,31 @@ function createRouter({ authController, rateController, walletController, tradeC
     const pathname = urlObj.pathname;
     const method = req.method;
 
-    // 3. Collect request body for POST/PUT
+    // 3. Static Client File Serving for demonstration
+    if (method === 'GET') {
+      let staticFilePath = null;
+      let contentType = 'text/plain';
+
+      if (pathname === '/' || pathname === '/index.html' || pathname === '/mobile') {
+        staticFilePath = path.join(CLIENT_PUBLIC_DIR, 'index.html');
+        contentType = 'text/html; charset=utf-8';
+      } else if (pathname === '/styles.css') {
+        staticFilePath = path.join(CLIENT_PUBLIC_DIR, 'styles.css');
+        contentType = 'text/css; charset=utf-8';
+      } else if (pathname === '/app.js') {
+        staticFilePath = path.join(CLIENT_PUBLIC_DIR, 'app.js');
+        contentType = 'application/javascript; charset=utf-8';
+      }
+
+      if (staticFilePath && fs.existsSync(staticFilePath)) {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', contentType);
+        fs.createReadStream(staticFilePath).pipe(res);
+        return;
+      }
+    }
+
+    // 4. Collect request body for POST/PUT
     let rawBody = '';
     req.on('data', chunk => {
       rawBody += chunk;

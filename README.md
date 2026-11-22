@@ -142,7 +142,13 @@ A primary requirement of this project is **explicit handling of unreliable mobil
     - Full currency trade write path (`POST /api/trade/buy` & `POST /api/trade/sell`)
     - Service boundary input validation & error reporting (400, 401, 409, 428)
     - 24-test automated integration test suite (`server/test_foundation.js`)
-  - [ ] **Lab 06**: Mobile Client and Service Communication
+  - [x] **Lab 06**: Mobile Client and Service Communication ([lab06_client_service_communication.md](docs/lab06_client_service_communication.md))
+    - Interactive mobile client application in `client/public/` (smartphone frame, rates, trade, wallet)
+    - Representative Read path (`GET /api/rates/latest`) with live/cached cues & loading spinner
+    - Representative Write path (`POST /api/trade/buy` & `fund`) with client-generated `X-Idempotency-Key`
+    - Explicit error state distinction: Validation Failure (HTTP 400) vs. Network Unavailable
+    - Network link simulator (`🟢 Online`, `🟡 Slow 3G`, `🔴 Offline`)
+    - 22-test automated mobile client test suite (`client/test_client_communication.js`)
   - [ ] **Lab 07**: Registration, Login and Authorisation (Mobile Client Flow)
   - [ ] **Lab 08**: External Data or Location Data and M2 Prototype Submission
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
@@ -164,29 +170,30 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   ├── lab03_modelling_and_data_flow.md         # Lab 03 use cases, class diagrams & sequence flows
 │   ├── lab04_erd_api_and_m1.md                  # Lab 04 ERD, API contract & location queries
 │   ├── lab05_service_and_database_foundation.md # Lab 05 Service & DB foundation & query cost analysis
+│   ├── lab06_client_service_communication.md    # Lab 06 Client communication & agent architecture analysis
 │   └── diagrams/                                # Editable diagram files (Mermaid) + rendered SVGs
 │       ├── architecture_overview.mermaid / .svg
-│       ├── class_diagram.mermaid                # rendered as class_diagram_client.svg + class_diagram_service.svg
+│       ├── class_diagram.mermaid
 │       ├── erd.mermaid / .svg
 │       ├── sequence_read.mermaid
 │       ├── sequence_recovery.mermaid
 │       ├── sequence_write_idempotent.mermaid
 │       └── use_case.mermaid / .svg
+├── client/                                      # Mobile Client Application Tier
+│   ├── package.json
+│   ├── README.md                                # Client architecture & running instructions
+│   ├── test_client_communication.js             # 22-test automated client communication test suite
+│   ├── public/                                  # Mobile Web App (Served at http://127.0.0.1:3000)
+│   │   ├── index.html                           # Smartphone UI mockup & screen layouts
+│   │   ├── styles.css                           # Mobile-first stylesheet & animations
+│   │   └── app.js                               # State, HTTP client, idempotency & error handling
+│   └── src/services/apiClient.js                # Programmatic MobileApiClient class (Timeout 5s)
 ├── server/                                      # Authoritative Web Service & Relational Database Tier
-│   ├── .env.example                             # Environment variable template (Secrets kept out of Git)
+│   ├── .env.example                             # Environment variable template
 │   ├── package.json                             # Server scripts (start, seed, test)
-│   ├── README.md                                # Server setup, endpoint documentation, and startup steps
+│   ├── README.md                                # Server setup & endpoint documentation
 │   ├── test_foundation.js                       # 24-test automated integration test suite
-│   └── src/
-│       ├── app.js                               # Server entry point & assembly
-│       ├── config.js                            # Server configuration & constants
-│       ├── router.js                            # HTTP request routing & CORS handler
-│       ├── controllers/                         # Auth, Rate, Wallet, Trade controllers
-│       ├── db/                                  # SQLite connection, schema.sql, seed.js
-│       ├── middleware/                          # Auth (JWT), Idempotency, Validator
-│       ├── services/                            # RateService, WalletService, TradeService
-│       └── utils/                               # Crypto (scrypt, HMAC JWT, UUIDv4)
-├── client/                                      # React Native / Expo Mobile Application
+│   └── src/                                     # App, router, controllers, db, middleware, services
 │   └── README.md
 └── tests/                                       # Integration & Network-Failure Test Scripts
     └── README.md

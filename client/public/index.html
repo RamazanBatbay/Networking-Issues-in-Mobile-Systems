@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mobile Currency Exchange</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- MOBILE DEVICE SIMULATION FRAME -->
+  <div class="mobile-frame">
+    <!-- SMARTPHONE NOTCH & STATUS BAR -->
+    <div class="status-bar">
+      <span class="status-time" id="statusTime">12:00</span>
+      <div class="notch"></div>
+      <div class="status-icons">
+        <span class="network-type" id="networkTypeIndicator">4G</span>
+        <span class="battery">98% 🔋</span>
+      </div>
+    </div>
+
+    <!-- NETWORK SIMULATION SWITCH (Course Resilience Requirement) -->
+    <div class="network-sim-bar">
+      <span class="sim-label">Network Link:</span>
+      <div class="sim-buttons">
+        <button class="sim-btn active" id="btnNetOnline" onclick="setNetworkState('online')">🟢 Online</button>
+        <button class="sim-btn" id="btnNetSlow" onclick="setNetworkState('slow')">🟡 Slow 3G</button>
+        <button class="sim-btn" id="btnNetOffline" onclick="setNetworkState('offline')">🔴 Offline</button>
+      </div>
+    </div>
+
+    <!-- NETWORK ERROR BANNER (Distinguishes Network Failure) -->
+    <div class="network-banner hidden" id="networkBanner">
+      <span class="banner-icon">⚠️</span>
+      <span class="banner-text" id="networkBannerText">Network Unreachable: You are currently offline.</span>
+      <button class="banner-retry-btn" onclick="retryLastAction()">Retry</button>
+    </div>
+
+    <!-- MAIN APP HEADER -->
+    <header class="app-header">
+      <div class="header-left">
+        <h1 class="app-title">NBP Exchange</h1>
+        <span class="user-email" id="headerUserEmail">student@vizja.pl</span>
+      </div>
+      <div class="header-right">
+        <div class="balance-badge" onclick="switchTab('wallet')">
+          <span class="balance-label">Base PLN</span>
+          <span class="balance-val" id="headerBalancePln">1,000.00 zł</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENT CONTAINERS -->
+    <main class="app-content">
+
+      <!-- TAB 1: RATES (REPRESENTATIVE READ SCREEN) -->
+      <section class="tab-pane active" id="tabRates">
+        <div class="pane-header">
+          <div>
+            <h2 class="pane-title">Live Exchange Rates</h2>
+            <p class="freshness-cue" id="ratesFreshnessCue">Connecting to service...</p>
+          </div>
+          <button class="refresh-btn" id="btnRefreshRates" onclick="loadRates()" title="Refresh Rates">🔄</button>
+        </div>
+
+        <div class="loading-spinner hidden" id="ratesSpinner">
+          <div class="spinner"></div>
+          <p>Fetching authoritative NBP rates...</p>
+        </div>
+
+        <div class="rates-list" id="ratesList">
+          <!-- Rate cards injected by JavaScript -->
+        </div>
+
+        <div class="source-attribution">
+          Official rates proxied via Web Service Agent from <strong>National Bank of Poland (NBP API Tables A & C)</strong>.
+        </div>
+      </section>
+
+      <!-- TAB 2: TRADE (REPRESENTATIVE DATA-CHANGING WRITE ACTION) -->
+      <section class="tab-pane" id="tabTrade">
+        <div class="pane-header">
+          <div>
+            <h2 class="pane-title">Currency Trade</h2>
+            <p class="pane-sub">Execute authoritative buy or sell transactions</p>
+          </div>
+        </div>
+
+        <!-- FORM VALIDATION ALERT BOX (Distinguishes Validation Failure) -->
+        <div class="alert-box alert-error hidden" id="tradeValidationError">
+          <span class="alert-icon">⛔</span>
+          <div class="alert-content">
+            <strong id="tradeErrorTitle">Validation Error</strong>
+            <p id="tradeErrorMessage">Insufficient PLN funds for this operation.</p>
+          </div>
+        </div>
+
+        <div class="trade-card">
+          <div class="trade-type-toggle">
+            <button class="trade-type-btn active" id="btnTypeBuy" onclick="setTradeType('BUY')">Buy Foreign</button>
+            <button class="trade-type-btn" id="btnTypeSell" onclick="setTradeType('SELL')">Sell Foreign</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" id="lblCurrencySelect">Select Currency:</label>
+            <select class="form-select" id="selectTradeCurrency" onchange="updateTradeEstimate()">
+              <option value="EUR">EUR — Euro</option>
+              <option value="USD">USD — US Dollar</option>
+              <option value="GBP">GBP — British Pound</option>
+              <option value="CHF">CHF — Swiss Franc</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" id="lblAmountInput">Amount to Buy:</label>
+            <div class="input-with-addon">
+              <input type="number" class="form-input" id="inputTradeAmount" placeholder="e.g. 100" min="1" step="any" oninput="updateTradeEstimate()">
+              <span class="input-addon" id="addonCurrency">EUR</span>
+            </div>
+          </div>
+
+          <!-- COST / GAIN ESTIMATE -->
+          <div class="estimate-box">
+            <div class="estimate-row">
+              <span class="est-label">Exchange Rate:</span>
+              <span class="est-val" id="estRate">1 EUR = 4.3990 PLN</span>
+            </div>
+            <div class="estimate-row total-row">
+              <span class="est-label" id="lblEstimateTotal">Total Cost (PLN):</span>
+              <span class="est-val" id="estTotal">0.00 PLN</span>
+            </div>
+          </div>
+
+          <!-- SUBMIT ACTION WITH LOADING & IDEMPOTENCY -->
+          <button class="submit-btn" id="btnSubmitTrade" onclick="submitTradeAction()">
+            <span class="btn-text" id="btnSubmitText">Confirm Buy 100 EUR</span>
+            <div class="btn-spinner hidden" id="submitSpinner"></div>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: WALLET & FUNDING (DATA-CHANGING WRITE ACTION) -->
+      <section class="tab-pane" id="tabWallet">
+        <div class="pane-header">
+          <div>
+            <h2 class="pane-title">Virtual Multi-Wallet</h2>
+            <p class="pane-sub">Portfolio breakdown and simulated funding</p>
+          </div>
+          <button class="fund-action-btn" onclick="openFundModal()">+ Top Up PLN</button>
+        </div>
+
+        <div class="portfolio-card">
+          <span class="port-label">Total Portfolio Estimated Value</span>
+          <span class="port-val" id="portfolioTotal">0.00 PLN</span>
+          <span class="port-sync" id="portfolioLastSync">Last synced: Just now</span>
+        </div>
+
+        <h3 class="section-title">Currency Balances</h3>
+        <div class="wallet-list" id="walletList">
+          <!-- Balances injected by JavaScript -->
+        </div>
+
+        <!-- SIMULATED FUNDING MODAL -->
+        <div class="modal-backdrop hidden" id="modalFund">
+          <div class="modal-card">
+            <div class="modal-header">
+              <h3>Simulated Account Top-Up</h3>
+              <button class="close-btn" onclick="closeFundModal()">✕</button>
+            </div>
+            <p class="modal-desc">Add virtual simulated PLN to test currency trading without real money.</p>
+            
+            <div class="alert-box alert-error hidden" id="fundValidationError">
+              <span class="alert-icon">⛔</span>
+              <p id="fundErrorMessage"></p>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Top-Up Amount (PLN):</label>
+              <input type="number" class="form-input" id="inputFundAmount" placeholder="e.g. 1000" min="1" value="1000">
+            </div>
+
+            <div class="modal-actions">
+              <button class="btn-secondary" onclick="closeFundModal()">Cancel</button>
+              <button class="submit-btn" id="btnSubmitFund" onclick="submitFundAction()">
+                <span class="btn-text" id="btnFundText">Deposit Simulated PLN</span>
+                <div class="btn-spinner hidden" id="fundSpinner"></div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SUCCESS RECEIPT MODAL (Confirmed Outcome) -->
+    <div class="modal-backdrop hidden" id="modalReceipt">
+      <div class="modal-card success-card">
+        <div class="success-icon">✓</div>
+        <h3 id="receiptTitle">Transaction Confirmed</h3>
+        <p class="receipt-sub">Authoritative database commit completed.</p>
+
+        <div class="receipt-details" id="receiptDetails">
+          <!-- Injected by JavaScript -->
+        </div>
+
+        <button class="submit-btn" onclick="closeReceiptModal()">Done</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM TAB NAVIGATION -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" id="navRates" onclick="switchTab('rates')">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Rates</span>
+      </button>
+      <button class="nav-item" id="navTrade" onclick="switchTab('trade')">
+        <span class="nav-icon">🔁</span>
+        <span class="nav-label">Trade</span>
+      </button>
+      <button class="nav-item" id="navWallet" onclick="switchTab('wallet')">
+        <span class="nav-icon">👛</span>
+        <span class="nav-label">Wallet</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
