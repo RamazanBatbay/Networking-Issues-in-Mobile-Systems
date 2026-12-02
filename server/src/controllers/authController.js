@@ -29,12 +29,14 @@ function createAuthController(db) {
       const userRes = insertUser.run(email.toLowerCase().trim(), passwordHash, fullName.trim());
       const userId = userRes.lastInsertRowid;
 
-      // Initialize base wallet with 0.00 PLN
+      // Initialize wallets for supported currencies (0.00 balance)
       const insertWallet = db.prepare(`
         INSERT INTO wallets (user_id, currency_code, balance)
-        VALUES (?, 'PLN', 0.00)
+        VALUES (?, ?, 0.00)
       `);
-      insertWallet.run(userId);
+      for (const code of ['PLN', 'EUR', 'USD', 'GBP', 'CHF']) {
+        insertWallet.run(userId, code);
+      }
 
       res.statusCode = 201; // Created
       res.setHeader('Content-Type', 'application/json');
@@ -87,9 +89,35 @@ function createAuthController(db) {
     }));
   }
 
+  function me(req, res) {
+    const findStmt = db.prepare(`
+      SELECT id, email, full_name, created_at
+      FROM users
+      WHERE id = ?
+    `);
+    const user = findStmt.get(req.user.id);
+
+    if (!user) {
+      res.statusCode = 404;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: 'Not Found: User account does not exist.' }));
+      return;
+    }
+
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({
+      id: user.id,
+      email: user.email,
+      fullName: user.full_name,
+      createdAt: user.created_at
+    }));
+  }
+
   return {
     register,
-    login
+    login,
+    me
   };
 }
 

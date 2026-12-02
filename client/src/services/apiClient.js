@@ -1,7 +1,7 @@
 /**
  * MobileApiClient
  * Programmatic HTTP client for mobile environment.
- * Complies with M1 Class Diagram: handles timeout (5.0s), idempotency keys, and error classification.
+ * Handles authentication, timeout (5.0s), idempotency keys, and error classification.
  */
 
 class MobileApiClient {
@@ -13,6 +13,38 @@ class MobileApiClient {
 
   setAuthToken(token) {
     this.authToken = token;
+  }
+
+  clearAuthToken() {
+    this.authToken = null;
+  }
+
+  async register({ email, password, fullName }) {
+    return this._fetchWithTimeout('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, fullName })
+    });
+  }
+
+  async login({ email, password }) {
+    const data = await this._fetchWithTimeout('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    if (data && data.token) {
+      this.setAuthToken(data.token);
+    }
+    return data;
+  }
+
+  async getProfile() {
+    return this.get('/auth/me');
+  }
+
+  async getTransactionHistory(page = 1, limit = 20) {
+    return this.get(`/transactions/history?page=${page}&limit=${limit}`);
   }
 
   async get(endpoint, options = {}) {
@@ -65,8 +97,9 @@ class MobileApiClient {
       if (!response.ok) {
         const error = new Error(data.error || `HTTP ${response.status}`);
         error.status = response.status;
-        error.isValidationError = response.status === 400 || response.status === 422 || response.status === 409;
-        error.isAuthError = response.status === 401;
+        error.isValidationError = response.status === 400 || response.status === 422 || response.status === 409 || response.status === 428;
+        error.isAuthError = response.status === 401 || response.status === 403;
+        error.isForbiddenError = response.status === 403;
         error.data = data;
         throw error;
       }

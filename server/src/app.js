@@ -8,7 +8,7 @@ const { getDatabase } = require('./db/database');
 const { seedDatabase } = require('./db/seed');
 
 // Middleware
-const { authenticate } = require('./middleware/auth');
+const { createAuthMiddleware } = require('./middleware/auth');
 const { checkIdempotency } = require('./middleware/idempotency');
 const validator = require('./middleware/validator');
 
@@ -16,12 +16,14 @@ const validator = require('./middleware/validator');
 const { createRateService } = require('./services/rateService');
 const { createWalletService } = require('./services/walletService');
 const { createTradeService } = require('./services/tradeService');
+const { createTransactionService } = require('./services/transactionService');
 
 // Controllers
 const { createAuthController } = require('./controllers/authController');
 const { createRateController } = require('./controllers/rateController');
 const { createWalletController } = require('./controllers/walletController');
 const { createTradeController } = require('./controllers/tradeController');
+const { createTransactionController } = require('./controllers/transactionController');
 
 // Router
 const { createRouter } = require('./router');
@@ -36,12 +38,14 @@ function createServer(dbPath = config.dbPath) {
   const rateService = createRateService(db);
   const walletService = createWalletService(db);
   const tradeService = createTradeService(db);
+  const transactionService = createTransactionService(db);
 
   // Instantiate controllers
   const authController = createAuthController(db);
   const rateController = createRateController(rateService);
   const walletController = createWalletController(walletService);
   const tradeController = createTradeController(tradeService);
+  const transactionController = createTransactionController(transactionService);
 
   // Instantiate router
   const router = createRouter({
@@ -49,7 +53,8 @@ function createServer(dbPath = config.dbPath) {
     rateController,
     walletController,
     tradeController,
-    authMiddleware: { authenticate },
+    transactionController,
+    authMiddleware: createAuthMiddleware(db),
     idempotencyMiddleware: checkIdempotency(db),
     validator
   });

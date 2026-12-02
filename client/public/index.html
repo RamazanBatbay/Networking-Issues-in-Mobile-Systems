@@ -41,12 +41,16 @@
     <header class="app-header">
       <div class="header-left">
         <h1 class="app-title">NBP Exchange</h1>
-        <span class="user-email" id="headerUserEmail">student@vizja.pl</span>
+        <div class="user-session-row">
+          <span class="user-email" id="headerUserEmail">Not signed in (Guest)</span>
+          <button class="auth-chip-btn hidden" id="btnLogout" onclick="logout()">Sign Out</button>
+          <button class="auth-chip-btn auth-chip-primary" id="btnOpenAuth" onclick="openAuthModal('login')">Sign In</button>
+        </div>
       </div>
       <div class="header-right">
         <div class="balance-badge" onclick="switchTab('wallet')">
           <span class="balance-label">Base PLN</span>
-          <span class="balance-val" id="headerBalancePln">1,000.00 zł</span>
+          <span class="balance-val" id="headerBalancePln">--.-- zł</span>
         </div>
       </div>
     </header>
@@ -54,7 +58,7 @@
     <!-- CONTENT CONTAINERS -->
     <main class="app-content">
 
-      <!-- TAB 1: RATES (REPRESENTATIVE READ SCREEN) -->
+      <!-- TAB 1: RATES (PUBLIC READ-ONLY DATA SCREEN) -->
       <section class="tab-pane active" id="tabRates">
         <div class="pane-header">
           <div>
@@ -78,7 +82,7 @@
         </div>
       </section>
 
-      <!-- TAB 2: TRADE (REPRESENTATIVE DATA-CHANGING WRITE ACTION) -->
+      <!-- TAB 2: TRADE (AUTHORISED DATA-CHANGING WRITE ACTION) -->
       <section class="tab-pane" id="tabTrade">
         <div class="pane-header">
           <div>
@@ -87,78 +91,113 @@
           </div>
         </div>
 
-        <!-- FORM VALIDATION ALERT BOX (Distinguishes Validation Failure) -->
-        <div class="alert-box alert-error hidden" id="tradeValidationError">
-          <span class="alert-icon">⛔</span>
-          <div class="alert-content">
-            <strong id="tradeErrorTitle">Validation Error</strong>
-            <p id="tradeErrorMessage">Insufficient PLN funds for this operation.</p>
+        <!-- GUEST / UNAUTHENTICATED GATE -->
+        <div class="auth-gate-card hidden" id="tradeAuthGate">
+          <div class="gate-icon">🔒</div>
+          <h3>Authentication Required</h3>
+          <p>Sign in or register an account to execute currency trades backed by your personal wallet.</p>
+          <div class="gate-actions">
+            <button class="submit-btn" onclick="openAuthModal('login')">Sign In</button>
+            <button class="btn-secondary" onclick="openAuthModal('register')">Create Account</button>
           </div>
         </div>
 
-        <div class="trade-card">
-          <div class="trade-type-toggle">
-            <button class="trade-type-btn active" id="btnTypeBuy" onclick="setTradeType('BUY')">Buy Foreign</button>
-            <button class="trade-type-btn" id="btnTypeSell" onclick="setTradeType('SELL')">Sell Foreign</button>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" id="lblCurrencySelect">Select Currency:</label>
-            <select class="form-select" id="selectTradeCurrency" onchange="updateTradeEstimate()">
-              <option value="EUR">EUR — Euro</option>
-              <option value="USD">USD — US Dollar</option>
-              <option value="GBP">GBP — British Pound</option>
-              <option value="CHF">CHF — Swiss Franc</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" id="lblAmountInput">Amount to Buy:</label>
-            <div class="input-with-addon">
-              <input type="number" class="form-input" id="inputTradeAmount" placeholder="e.g. 100" min="1" step="any" oninput="updateTradeEstimate()">
-              <span class="input-addon" id="addonCurrency">EUR</span>
+        <div id="tradeProtectedContent">
+          <!-- OFFLINE NOTICE FOR SIGNED-IN USER -->
+          <div class="alert-box alert-warn hidden" id="tradeOfflineNotice">
+            <span class="alert-icon">📡</span>
+            <div class="alert-content">
+              <strong>Offline — Signed-In Read-Only Mode</strong>
+              <p>You remain signed in as <span id="tradeOfflineUser"></span>, but trading is blocked offline. No transaction is invented without server confirmation.</p>
             </div>
           </div>
 
-          <!-- COST / GAIN ESTIMATE -->
-          <div class="estimate-box">
-            <div class="estimate-row">
-              <span class="est-label">Exchange Rate:</span>
-              <span class="est-val" id="estRate">1 EUR = 4.3990 PLN</span>
-            </div>
-            <div class="estimate-row total-row">
-              <span class="est-label" id="lblEstimateTotal">Total Cost (PLN):</span>
-              <span class="est-val" id="estTotal">0.00 PLN</span>
+          <!-- FORM VALIDATION / AUTH ALERT BOX -->
+          <div class="alert-box alert-error hidden" id="tradeValidationError">
+            <span class="alert-icon">⛔</span>
+            <div class="alert-content">
+              <strong id="tradeErrorTitle">Validation Error</strong>
+              <p id="tradeErrorMessage">Insufficient PLN funds for this operation.</p>
             </div>
           </div>
 
-          <!-- SUBMIT ACTION WITH LOADING & IDEMPOTENCY -->
-          <button class="submit-btn" id="btnSubmitTrade" onclick="submitTradeAction()">
-            <span class="btn-text" id="btnSubmitText">Confirm Buy 100 EUR</span>
-            <div class="btn-spinner hidden" id="submitSpinner"></div>
-          </button>
+          <div class="trade-card">
+            <div class="trade-type-toggle">
+              <button class="trade-type-btn active" id="btnTypeBuy" onclick="setTradeType('BUY')">Buy Foreign</button>
+              <button class="trade-type-btn" id="btnTypeSell" onclick="setTradeType('SELL')">Sell Foreign</button>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" id="lblCurrencySelect">Select Currency:</label>
+              <select class="form-select" id="selectTradeCurrency" onchange="updateTradeEstimate()">
+                <option value="EUR">EUR — Euro</option>
+                <option value="USD">USD — US Dollar</option>
+                <option value="GBP">GBP — British Pound</option>
+                <option value="CHF">CHF — Swiss Franc</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" id="lblAmountInput">Amount to Buy:</label>
+              <div class="input-with-addon">
+                <input type="number" class="form-input" id="inputTradeAmount" placeholder="e.g. 100" min="1" step="any" oninput="updateTradeEstimate()">
+                <span class="input-addon" id="addonCurrency">EUR</span>
+              </div>
+            </div>
+
+            <!-- COST / GAIN ESTIMATE -->
+            <div class="estimate-box">
+              <div class="estimate-row">
+                <span class="est-label">Exchange Rate:</span>
+                <span class="est-val" id="estRate">1 EUR = 4.3990 PLN</span>
+              </div>
+              <div class="estimate-row total-row">
+                <span class="est-label" id="lblEstimateTotal">Total Cost (PLN):</span>
+                <span class="est-val" id="estTotal">0.00 PLN</span>
+              </div>
+            </div>
+
+            <!-- SUBMIT ACTION WITH LOADING & IDEMPOTENCY -->
+            <button class="submit-btn" id="btnSubmitTrade" onclick="submitTradeAction()">
+              <span class="btn-text" id="btnSubmitText">Confirm Buy EUR</span>
+              <div class="btn-spinner hidden" id="submitSpinner"></div>
+            </button>
+          </div>
         </div>
       </section>
 
-      <!-- TAB 3: WALLET & FUNDING (DATA-CHANGING WRITE ACTION) -->
+      <!-- TAB 3: WALLET & FUNDING (AUTHORISED READ & WRITE) -->
       <section class="tab-pane" id="tabWallet">
         <div class="pane-header">
           <div>
             <h2 class="pane-title">Virtual Multi-Wallet</h2>
             <p class="pane-sub">Portfolio breakdown and simulated funding</p>
           </div>
-          <button class="fund-action-btn" onclick="openFundModal()">+ Top Up PLN</button>
+          <button class="fund-action-btn" id="btnOpenFund" onclick="openFundModal()">+ Top Up PLN</button>
         </div>
 
-        <div class="portfolio-card">
-          <span class="port-label">Total Portfolio Estimated Value</span>
-          <span class="port-val" id="portfolioTotal">0.00 PLN</span>
-          <span class="port-sync" id="portfolioLastSync">Last synced: Just now</span>
+        <!-- GUEST / UNAUTHENTICATED GATE -->
+        <div class="auth-gate-card hidden" id="walletAuthGate">
+          <div class="gate-icon">👛</div>
+          <h3>Sign In to View Your Wallet</h3>
+          <p>Wallet balances belong to your authenticated account and are protected by the service.</p>
+          <div class="gate-actions">
+            <button class="submit-btn" onclick="openAuthModal('login')">Sign In</button>
+            <button class="btn-secondary" onclick="openAuthModal('register')">Create Account</button>
+          </div>
         </div>
 
-        <h3 class="section-title">Currency Balances</h3>
-        <div class="wallet-list" id="walletList">
-          <!-- Balances injected by JavaScript -->
+        <div id="walletProtectedContent">
+          <div class="portfolio-card">
+            <span class="port-label">Total Portfolio Estimated Value</span>
+            <span class="port-val" id="portfolioTotal">0.00 PLN</span>
+            <span class="port-sync" id="portfolioLastSync">Last synced: Just now</span>
+          </div>
+
+          <h3 class="section-title">Currency Balances</h3>
+          <div class="wallet-list" id="walletList">
+            <!-- Balances injected by JavaScript -->
+          </div>
         </div>
 
         <!-- SIMULATED FUNDING MODAL -->
@@ -190,7 +229,80 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 4: TRANSACTION HISTORY (AUTHORISED USER-SCOPED LEDGER) -->
+      <section class="tab-pane" id="tabHistory">
+        <div class="pane-header">
+          <div>
+            <h2 class="pane-title">Transaction History</h2>
+            <p class="freshness-cue" id="historyFreshnessCue">Your personal authoritative ledger</p>
+          </div>
+          <button class="refresh-btn" id="btnRefreshHistory" onclick="loadHistory()" title="Refresh History">🔄</button>
+        </div>
+
+        <!-- GUEST / UNAUTHENTICATED GATE -->
+        <div class="auth-gate-card hidden" id="historyAuthGate">
+          <div class="gate-icon">📜</div>
+          <h3>Sign In to View History</h3>
+          <p>Each user can only access their own transaction records.</p>
+          <div class="gate-actions">
+            <button class="submit-btn" onclick="openAuthModal('login')">Sign In</button>
+            <button class="btn-secondary" onclick="openAuthModal('register')">Create Account</button>
+          </div>
+        </div>
+
+        <div id="historyProtectedContent">
+          <div class="history-list" id="historyList">
+            <!-- Transactions injected by JavaScript -->
+          </div>
+        </div>
+      </section>
     </main>
+
+    <!-- AUTHENTICATION MODAL (LOGIN & REGISTRATION) -->
+    <div class="modal-backdrop hidden" id="modalAuth">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="authModalTitle">Sign In</h3>
+          <button class="close-btn" onclick="closeAuthModal()">✕</button>
+        </div>
+        <p class="modal-desc" id="authModalDesc">Access your personal currency wallets and transaction ledger.</p>
+
+        <div class="trade-type-toggle">
+          <button class="trade-type-btn active" id="btnAuthModeLogin" onclick="setAuthMode('login')">Sign In</button>
+          <button class="trade-type-btn" id="btnAuthModeRegister" onclick="setAuthMode('register')">Register</button>
+        </div>
+
+        <div class="alert-box alert-error hidden" id="authErrorBox">
+          <span class="alert-icon">⛔</span>
+          <p id="authErrorMsg"></p>
+        </div>
+
+        <div class="form-group hidden" id="groupFullName">
+          <label class="form-label">Full Name:</label>
+          <input type="text" class="form-input" id="inputAuthFullName" placeholder="e.g. Jan Kowalski">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Email Address:</label>
+          <input type="email" class="form-input" id="inputAuthEmail" placeholder="student@vizja.pl">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Password (min 8 chars):</label>
+          <input type="password" class="form-input" id="inputAuthPassword" placeholder="••••••••">
+        </div>
+
+        <button class="demo-fill-btn" id="btnFillDemo" onclick="fillDemoCredentials()">
+          Use Seeded Demo Account (student@vizja.pl)
+        </button>
+
+        <button class="submit-btn" id="btnSubmitAuth" onclick="submitAuthForm()">
+          <span class="btn-text" id="btnAuthText">Sign In</span>
+          <div class="btn-spinner hidden" id="authSpinner"></div>
+        </button>
+      </div>
+    </div>
 
     <!-- SUCCESS RECEIPT MODAL (Confirmed Outcome) -->
     <div class="modal-backdrop hidden" id="modalReceipt">
@@ -220,6 +332,10 @@
       <button class="nav-item" id="navWallet" onclick="switchTab('wallet')">
         <span class="nav-icon">👛</span>
         <span class="nav-label">Wallet</span>
+      </button>
+      <button class="nav-item" id="navHistory" onclick="switchTab('history')">
+        <span class="nav-icon">📜</span>
+        <span class="nav-label">History</span>
       </button>
     </nav>
   </div>

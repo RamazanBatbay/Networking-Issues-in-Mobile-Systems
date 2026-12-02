@@ -8,7 +8,7 @@ const path = require('node:path');
 
 const CLIENT_PUBLIC_DIR = path.resolve(__dirname, '../../client/public');
 
-function createRouter({ authController, rateController, walletController, tradeController, authMiddleware, idempotencyMiddleware, validator }) {
+function createRouter({ authController, rateController, walletController, tradeController, transactionController, authMiddleware, idempotencyMiddleware, validator }) {
   return function handleRequest(req, res) {
     // 1. CORS Headers
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -102,34 +102,59 @@ function createRouter({ authController, rateController, walletController, tradeC
           });
         }
 
-        // --- RATES ROUTES (READ PATH) ---
+        if (method === 'GET' && pathname === '/api/auth/me') {
+          return authMiddleware.authenticate(req, res, () => {
+            authMiddleware.authorizeOwner(req, res, () => {
+              authController.me(req, res);
+            });
+          });
+        }
+
+        // --- RATES ROUTES (READ PATH - Public Read-Only) ---
         if (method === 'GET' && pathname === '/api/rates/latest') {
           return rateController.getLatest(req, res);
         }
 
-        // --- WALLET ROUTES (READ & WRITE PATHS) ---
+        // --- WALLET ROUTES (USER-SCOPED READ & WRITE PATHS) ---
         if (method === 'GET' && pathname === '/api/wallet/balances') {
           return authMiddleware.authenticate(req, res, () => {
-            walletController.getBalances(req, res);
+            authMiddleware.authorizeOwner(req, res, () => {
+              walletController.getBalances(req, res);
+            });
+          });
+        }
+
+        // Explicit user-scoped path check (rejects cross-user IDOR attempts with 403)
+        const userWalletMatch = pathname.match(/^\/api\/users\/(\d+)\/wallets$/);
+        if (method === 'GET' && userWalletMatch) {
+          req.params = { userId: userWalletMatch[1] };
+          return authMiddleware.authenticate(req, res, () => {
+            authMiddleware.authorizeOwner(req, res, () => {
+              walletController.getBalances(req, res);
+            });
           });
         }
 
         if (method === 'POST' && pathname === '/api/wallet/fund') {
           return authMiddleware.authenticate(req, res, () => {
-            idempotencyMiddleware(req, res, () => {
-              validator.validateFund(req, res, () => {
-                walletController.fund(req, res);
+            authMiddleware.authorizeOwner(req, res, () => {
+              idempotencyMiddleware(req, res, () => {
+                validator.validateFund(req, res, () => {
+                  walletController.fund(req, res);
+                });
               });
             });
           });
         }
 
-        // --- TRADE ROUTES (WRITE PATHS) ---
+        // --- TRADE ROUTES (USER-SCOPED WRITE PATHS) ---
         if (method === 'POST' && pathname === '/api/trade/buy') {
           return authMiddleware.authenticate(req, res, () => {
-            idempotencyMiddleware(req, res, () => {
-              validator.validateTrade(req, res, () => {
-                tradeController.buy(req, res);
+            authMiddleware.authorizeOwner(req, res, () => {
+              idempotencyMiddleware(req, res, () => {
+                validator.validateTrade(req, res, () => {
+                  tradeController.buy(req, res);
+                });
               });
             });
           });
@@ -137,10 +162,21 @@ function createRouter({ authController, rateController, walletController, tradeC
 
         if (method === 'POST' && pathname === '/api/trade/sell') {
           return authMiddleware.authenticate(req, res, () => {
-            idempotencyMiddleware(req, res, () => {
-              validator.validateTrade(req, res, () => {
-                tradeController.sell(req, res);
+            authMiddleware.authorizeOwner(req, res, () => {
+              idempotencyMiddleware(req, res, () => {
+                validator.validateTrade(req, res, () => {
+                  tradeController.sell(req, res);
+                });
               });
+            });
+          });
+        }
+
+        // --- TRANSACTION LEDGER ROUTES (USER-SCOPED READ PATH) ---
+        if (method === 'GET' && pathname === '/api/transactions/history') {
+          return authMiddleware.authenticate(req, res, () => {
+            authMiddleware.authorizeOwner(req, res, () => {
+              transactionController.getHistory(req, res);
             });
           });
         }

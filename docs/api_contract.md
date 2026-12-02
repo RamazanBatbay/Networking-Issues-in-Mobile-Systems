@@ -81,6 +81,27 @@
 
 ---
 
+### 1.3. Get Authenticated Caller Profile
+`GET /api/auth/me`
+
+- **Authentication:** Required (`Bearer <token>`).
+- **Description:** Identifies the caller strictly from the verified JWT and returns their authoritative user profile.
+
+#### Responses:
+- **`200 OK`**:
+  ```json
+  {
+    "id": 1,
+    "email": "student@vizja.pl",
+    "fullName": "Student User",
+    "createdAt": "2026-11-01 13:00:00"
+  }
+  ```
+- **`401 Unauthorized`**: Missing, invalid, or expired JWT token.
+- **`403 Forbidden`**: Caller attempted to supply a mismatched `userId` parameter.
+
+---
+
 ## 💱 2. Exchange Rates Endpoints (NBP Proxy)
 
 ### 2.1. Get Latest Rates
@@ -252,6 +273,8 @@
   }
   ```
 - **`400 Bad Request`**: `{"error": "Insufficient PLN balance for this transaction."}`
+- **`401 Unauthorized`**: Missing, tampered, or expired JWT Bearer token.
+- **`403 Forbidden`**: Attempted cross-user `userId` spoofing or replaying another user's `X-Idempotency-Key`.
 - **`409 Conflict`**: `{"error": "Idempotency key was previously used with a different request payload."}`
 - **`428 Precondition Required`**: Missing `X-Idempotency-Key` header.
 

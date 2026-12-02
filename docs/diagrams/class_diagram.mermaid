@@ -34,7 +34,16 @@ classDiagram
         +generateKey() String
     }
 
+    class AuthSessionStore {
+        -String token
+        -UserProfile currentUser
+        +saveSession(token: String, user: UserProfile) void
+        +clearSession() void
+        +isAuthenticated() Boolean
+    }
+
     class UIViews {
+        +renderAuthModal(mode: String) void
         +renderOfflineBanner(isOffline: Boolean, cachedAt: Date) void
         +renderTradeResult(receipt: TransactionReceipt) void
         +renderPendingRecoveryState() void
@@ -42,6 +51,7 @@ classDiagram
 
     MobileApiClient --> NetworkObserver : inspects state
     MobileApiClient --> IdempotencyGenerator : obtains key
+    MobileApiClient --> AuthSessionStore : attaches Bearer JWT
     LocalRateCache <-- UIViews : reads offline
     WalletStore <-- MobileApiClient : syncs authoritative data
 
@@ -49,11 +59,24 @@ classDiagram
     class WebServiceRouter {
         +routeAuthRequests()
         +routeRateRequests()
+        +routeWalletRequests()
         +routeTradeRequests()
+        +routeTransactionRequests()
     }
 
     class AuthMiddleware {
-        +verifyJwt(req: Request, res: Response, next: NextFunction) void
+        +authenticate(req: Request, res: Response, next: NextFunction) void
+        +authorizeOwner(req: Request, res: Response, next: NextFunction) void
+    }
+
+    class AuthController {
+        +register(req: Request, res: Response) void
+        +login(req: Request, res: Response) void
+        +me(req: Request, res: Response) void
+    }
+
+    class TransactionController {
+        +getHistory(req: Request, res: Response) void
     }
 
     class IdempotencyMiddleware {
@@ -99,6 +122,9 @@ classDiagram
     }
 
     WebServiceRouter --> AuthMiddleware
+    WebServiceRouter --> AuthController
+    WebServiceRouter --> TransactionController
+    TransactionController --> TransactionRepository
     WebServiceRouter --> IdempotencyMiddleware
     IdempotencyMiddleware --> IdempotencyRepository
     WebServiceRouter --> TradeService

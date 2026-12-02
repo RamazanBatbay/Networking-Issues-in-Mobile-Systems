@@ -154,10 +154,38 @@ body {
   letter-spacing: -0.5px;
 }
 
+.user-session-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
 .user-email {
   font-size: 7.5pt;
   color: var(--text-muted);
-  display: block;
+  display: inline-block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-chip-btn {
+  background: #f1f5f9;
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 7pt;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.auth-chip-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
 }
 
 .balance-badge {
@@ -447,6 +475,104 @@ body {
   background: #fef2f2;
   border: 1px solid #fecaca;
   color: #991b1b;
+}
+
+.alert-warn {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+/* Auth Gate & History Cards */
+.auth-gate-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px 18px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.gate-icon {
+  font-size: 26pt;
+  margin-bottom: 8px;
+}
+
+.auth-gate-card h3 {
+  font-size: 12pt;
+  margin-bottom: 6px;
+  color: var(--text-main);
+}
+
+.auth-gate-card p {
+  font-size: 8.5pt;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+
+.gate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-fill-btn {
+  width: 100%;
+  background: #eff6ff;
+  border: 1px dashed #93c5fd;
+  color: var(--primary-dark);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 8pt;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 10px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 11px 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.history-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.history-type {
+  font-size: 8pt;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.type-fund { background: #dcfce7; color: #166534; }
+.type-buy { background: #dbeafe; color: #1e40af; }
+.type-sell { background: #fef3c7; color: #92400e; }
+
+.history-amount {
+  font-size: 9.5pt;
+  font-weight: 700;
+  font-family: Consolas, monospace;
+}
+
+.history-meta {
+  font-size: 7.5pt;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
 }
 
 .alert-content strong {

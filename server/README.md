@@ -5,16 +5,20 @@ Authoritative Web Service for the Mobile Currency Exchange System built with **N
 
 The service provides:
 1. **Authoritative ACID Database**: Relational store for Users, Multi-Currency Wallets, Transaction Ledgers, and Idempotency Keys.
-2. **Complete Read Paths**:
+2. **Authentication & Authorisation (`AuthMiddleware` + `AuthController`)**:
+   - `POST /api/auth/register`: User registration with `scrypt` password hashing + 5-currency wallet initialization.
+   - `POST /api/auth/login`: HS256 JWT session token issuance (24-hour validity).
+   - `GET /api/auth/me`: Verified caller identity lookup.
+   - Strict `authorizeOwner` anti-IDOR guard (`403 Forbidden` on cross-user access attempts) and caller-scoped idempotency keys.
+3. **Complete Read Paths**:
    - `GET /health`: Health check and status.
    - `GET /api/rates/latest`: Current NBP exchange rates for EUR, USD, GBP, CHF with 15-minute `Cache-Control` freshness cue.
-   - `GET /api/wallet/balances`: Authoritative multi-currency portfolio breakdown (Authenticated).
-3. **Complete Write Paths**:
-   - `POST /api/auth/register`: User registration with Scrypt password hashing.
-   - `POST /api/auth/login`: JWT session token issuance (24-hour validity).
+   - `GET /api/wallet/balances`: Authoritative multi-currency portfolio breakdown (Authenticated, caller-scoped).
+   - `GET /api/transactions/history`: Chronological transaction audit ledger (Authenticated, caller-scoped).
+4. **Complete Write Paths**:
    - `POST /api/wallet/fund`: Simulated PLN funding with atomic wallet increment and `X-Idempotency-Key` duplicate protection.
    - `POST /api/trade/buy` & `POST /api/trade/sell`: Multi-currency atomic conversion with overdraft prevention.
-4. **Service Boundary Input Validation**: Strict validation rejecting missing fields (400), unauthorized tokens (401), duplicate registration (409), and missing idempotency keys (428).
+5. **Service Boundary Input Validation & Error Reporting**: Rejects invalid payloads (`400`), missing/tampered/expired JWT (`401`), cross-user access/key probing (`403`), duplicate registration or key payload mismatch (`409`), and missing idempotency keys (`428`).
 
 ---
 

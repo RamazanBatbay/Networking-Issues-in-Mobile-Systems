@@ -149,7 +149,12 @@ A primary requirement of this project is **explicit handling of unreliable mobil
     - Explicit error state distinction: Validation Failure (HTTP 400) vs. Network Unavailable
     - Network link simulator (`🟢 Online`, `🟡 Slow 3G`, `🔴 Offline`)
     - 22-test automated mobile client test suite (`client/test_client_communication.js`)
-  - [ ] **Lab 07**: Registration, Login and Authorisation (Mobile Client Flow)
+  - [x] **Lab 07**: Registration, Login and Authorisation ([lab07_registration_login_and_authorisation.md](docs/lab07_registration_login_and_authorisation.md))
+    - Mobile UI Login, Registration, Sign Out, and `History` tab (`client/public/`)
+    - Caller identification via HS256 JWT + DB user verification (`GET /api/auth/me`)
+    - Strict per-user isolation (`authorizeOwner` anti-IDOR `403`, caller-scoped `idempotency_keys`, user-scoped `GET /api/transactions/history`)
+    - Signed-in offline view preserving cached snapshots while blocking writes without inventing operations
+    - 29-test automated auth & access-control test suite (`tests/test_lab07_auth.js`)
   - [ ] **Lab 08**: External Data or Location Data and M2 Prototype Submission
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
@@ -171,6 +176,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   ├── lab04_erd_api_and_m1.md                  # Lab 04 ERD, API contract & location queries
 │   ├── lab05_service_and_database_foundation.md # Lab 05 Service & DB foundation & query cost analysis
 │   ├── lab06_client_service_communication.md    # Lab 06 Client communication & agent architecture analysis
+│   ├── lab07_registration_login_and_authorisation.md # Lab 07 Auth, access control & DATA ON AIR analysis
 │   └── diagrams/                                # Editable diagram files (Mermaid) + rendered SVGs
 │       ├── architecture_overview.mermaid / .svg
 │       ├── class_diagram.mermaid
@@ -196,6 +202,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   └── src/                                     # App, router, controllers, db, middleware, services
 │   └── README.md
 └── tests/                                       # Integration & Network-Failure Test Scripts
-    └── README.md
+    ├── README.md
+    └── test_lab07_auth.js                       # 29-test Auth, IDOR & Access Control suite
 ```
 

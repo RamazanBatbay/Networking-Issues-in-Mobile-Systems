@@ -1,10 +1,9 @@
 /**
  * Idempotency Middleware
  * Intercepts data-changing requests with 'X-Idempotency-Key' header.
- * Replays stored authoritative responses on retries, preventing duplicate financial transactions.
+ * Enforces caller ownership of idempotency keys and replays stored authoritative responses on retries.
  */
 const { hashPayload } = require('../utils/crypto');
-const config = require('../config');
 
 function checkIdempotency(db) {
   return function (req, res, next) {
@@ -31,6 +30,16 @@ function checkIdempotency(db) {
     const existingRecord = checkStmt.get(key);
 
     if (existingRecord) {
+      // Enforce caller ownership: prevent cross-user key replay or probing
+      if (req.user && Number(existingRecord.user_id) !== Number(req.user.id)) {
+        res.statusCode = 403; // Forbidden
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({
+          error: 'Forbidden: Idempotency key belongs to another user account.'
+        }));
+        return;
+      }
+
       // Check payload mismatch
       if (existingRecord.request_hash !== currentHash) {
         res.statusCode = 409; // Conflict
@@ -58,4 +67,3 @@ function checkIdempotency(db) {
 }
 
 module.exports = { checkIdempotency };
-

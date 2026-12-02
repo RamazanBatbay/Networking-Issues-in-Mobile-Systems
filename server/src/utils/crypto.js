@@ -84,7 +84,10 @@ function verifyJwt(token, secret = config.jwtSecret) {
     .replace(/\+/g, '-')
     .replace(/\//g, '_');
 
-  if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))) {
+  const sigBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expectedSignature);
+
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
     throw new Error('Invalid token signature');
   }
 

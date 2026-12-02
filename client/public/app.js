@@ -1,26 +1,74 @@
 /**
  * Mobile Currency Exchange Client Application
  * Connects to the authoritative web service backend over HTTP/HTTPS.
- * Implements representative read and write paths, idempotency keys, and explicit error states.
+ * Implements registration, login, session persistence, user-scoped wallets & history,
+ * offline signed-in read-only views (never inventing operations), and error classification.
  */
 
 const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
   ? `${window.location.origin}/api`
   : 'http://127.0.0.1:3000/api';
 
+const STORAGE_KEY = 'nbp_exchange_client_state_v1';
+
 // Application State
 const state = {
   token: null,
-  user: { email: 'student@vizja.pl', id: 1 },
+  user: null,
+  authMode: 'login', // 'login' | 'register'
   networkState: 'online', // 'online' | 'slow' | 'offline'
   currentTab: 'rates',
   rates: [],
-  ratesPublishedAt: null,
+  ratesCachedAt: null,
   tradeType: 'BUY', // 'BUY' | 'SELL'
-  balances: { PLN: 1000.0, EUR: 0.0, USD: 0.0, GBP: 0.0, CHF: 0.0 },
-  portfolioTotal: 1000.0,
-  lastAction: null // For banner retry
+  wallets: [],
+  portfolioTotal: 0.0,
+  balancesCachedAt: null,
+  transactions: [],
+  txCachedAt: null,
+  lastAction: null
 };
+
+// ============================================================================
+// 0. LOCAL PERSISTENCE (SIGNED-IN VIEW ACROSS OFFLINE / RELOADS)
+// ============================================================================
+
+function saveLocalCache() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      token: state.token,
+      user: state.user,
+      rates: state.rates,
+      ratesCachedAt: state.ratesCachedAt,
+      wallets: state.wallets,
+      portfolioTotal: state.portfolioTotal,
+      balancesCachedAt: state.balancesCachedAt,
+      transactions: state.transactions,
+      txCachedAt: state.txCachedAt
+    }));
+  } catch (e) {
+    console.warn('Local cache save skipped:', e.message);
+  }
+}
+
+function loadLocalCache() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    state.token = saved.token || null;
+    state.user = saved.user || null;
+    state.rates = Array.isArray(saved.rates) ? saved.rates : [];
+    state.ratesCachedAt = saved.ratesCachedAt || null;
+    state.wallets = Array.isArray(saved.wallets) ? saved.wallets : [];
+    state.portfolioTotal = saved.portfolioTotal || 0;
+    state.balancesCachedAt = saved.balancesCachedAt || null;
+    state.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
+    state.txCachedAt = saved.txCachedAt || null;
+  } catch (e) {
+    console.warn('Local cache load skipped:', e.message);
+  }
+}
 
 // ============================================================================
 // 1. NETWORK SIMULATION & HTTP CLIENT LAYER
@@ -44,8 +92,10 @@ function setNetworkState(netState) {
   } else if (netState === 'offline') {
     document.getElementById('btnNetOffline').classList.add('active');
     netIndicator.textContent = 'Offline ✕';
-    showNetworkError('Network Connection Severed: Device is in offline mode.');
+    showNetworkError('Network Connection Severed: Offline read-only mode active.');
   }
+
+  updateAuthUI();
 }
 
 function showNetworkError(message) {
@@ -68,23 +118,21 @@ function generateUUID() {
 
 /**
  * Robust HTTP client that respects the simulated wireless segment:
- * - Checks offline state before transmitting
+ * - Blocks requests when offline without inventing outcomes
  * - Simulates 3.0s cellular latency under 'slow'
  * - Injects X-Idempotency-Key and Bearer JWT
- * - Distinguishes Network Failure (TypeError / Unreachable) from Validation Failure (HTTP 400)
+ * - Distinguishes Auth Failure (401/403), Validation Failure (400/409/422), and Network Failure
  */
 async function apiRequest(endpoint, method = 'GET', body = null, requireIdempotency = false) {
   state.lastAction = { endpoint, method, body, requireIdempotency };
 
-  // 1. Immediate offline check
   if (state.networkState === 'offline') {
-    showNetworkError('Network Unavailable: Cannot connect to exchange service while offline.');
+    showNetworkError('Network Unavailable: Server confirmation impossible while offline.');
     const err = new Error('NETWORK_UNAVAILABLE');
     err.isNetworkError = true;
     throw err;
   }
 
-  // 2. Simulate wireless latency under Slow 3G
   if (state.networkState === 'slow') {
     await new Promise(resolve => setTimeout(resolve, 3000));
   }
@@ -110,22 +158,25 @@ async function apiRequest(endpoint, method = 'GET', body = null, requireIdempote
     });
 
     hideNetworkError();
-
     const data = await res.json().catch(() => ({}));
 
-    // Service boundary error (Validation, Auth, or Business Logic error)
     if (!res.ok) {
       const err = new Error(data.error || `HTTP Error ${res.status}`);
       err.status = res.status;
-      err.isValidationError = res.status === 400 || res.status === 409 || res.status === 422;
+      err.isAuthError = res.status === 401 || res.status === 403;
+      err.isValidationError = res.status === 400 || res.status === 409 || res.status === 422 || res.status === 428;
       err.data = data;
+
+      // If token expired/invalid on protected route, clear invalid token
+      if (res.status === 401 && !endpoint.startsWith('/auth/')) {
+        handleSessionExpired(err.message);
+      }
       throw err;
     }
 
     return data;
   } catch (err) {
-    // Distinguish Network Error (DNS/TCP failed or server stopped) from Validation Error
-    if (!err.isValidationError) {
+    if (!err.isValidationError && !err.isAuthError) {
       showNetworkError('Network Connection Failure: Unable to reach server. Please check your link.');
       err.isNetworkError = true;
     }
@@ -141,36 +192,200 @@ function retryLastAction() {
   if (state.lastAction) {
     if (state.lastAction.endpoint.includes('/rates')) {
       loadRates();
-    } else if (state.lastAction.endpoint.includes('/wallet')) {
+    } else if (state.lastAction.endpoint.includes('/wallet/balances')) {
       loadBalances();
-    } else if (state.lastAction.endpoint.includes('/trade')) {
-      submitTradeAction();
+    } else if (state.lastAction.endpoint.includes('/transactions/history')) {
+      loadHistory();
     }
   }
 }
 
 // ============================================================================
-// 2. AUTHENTICATION SETUP
+// 2. AUTHENTICATION & AUTHORISATION UI FLOW (LOGIN, REGISTER, LOGOUT)
 // ============================================================================
 
-async function ensureAuthenticated() {
-  try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: 'student@vizja.pl',
-        password: 'Password123!'
-      })
-    });
-    const data = await res.json();
-    if (res.ok && data.token) {
-      state.token = data.token;
-      state.user = data.user;
-      document.getElementById('headerUserEmail').textContent = data.user.email;
+function updateAuthUI() {
+  const isSignedIn = Boolean(state.token && state.user);
+  const isOffline = state.networkState === 'offline';
+
+  const emailEl = document.getElementById('headerUserEmail');
+  const btnLogout = document.getElementById('btnLogout');
+  const btnOpenAuth = document.getElementById('btnOpenAuth');
+  const headerBal = document.getElementById('headerBalancePln');
+
+  if (isSignedIn) {
+    emailEl.textContent = `${state.user.fullName || state.user.email} (${state.user.email})`;
+    btnLogout.classList.remove('hidden');
+    btnOpenAuth.classList.add('hidden');
+  } else {
+    emailEl.textContent = 'Not signed in (Guest)';
+    btnLogout.classList.add('hidden');
+    btnOpenAuth.classList.remove('hidden');
+    headerBal.textContent = '--.-- zł';
+  }
+
+  // Gate protected tabs when unauthenticated
+  document.getElementById('tradeAuthGate').classList.toggle('hidden', isSignedIn);
+  document.getElementById('tradeProtectedContent').classList.toggle('hidden', !isSignedIn);
+
+  document.getElementById('walletAuthGate').classList.toggle('hidden', isSignedIn);
+  document.getElementById('walletProtectedContent').classList.toggle('hidden', !isSignedIn);
+  document.getElementById('btnOpenFund').classList.toggle('hidden', !isSignedIn);
+
+  document.getElementById('historyAuthGate').classList.toggle('hidden', isSignedIn);
+  document.getElementById('historyProtectedContent').classList.toggle('hidden', !isSignedIn);
+
+  // Signed-in view during connection loss: preserve read-only views, block writes cleanly
+  const tradeOfflineNotice = document.getElementById('tradeOfflineNotice');
+  if (isSignedIn && isOffline) {
+    tradeOfflineNotice.classList.remove('hidden');
+    document.getElementById('tradeOfflineUser').textContent = state.user.email;
+  } else {
+    tradeOfflineNotice.classList.add('hidden');
+  }
+
+  const btnSubmitTrade = document.getElementById('btnSubmitTrade');
+  const btnOpenFund = document.getElementById('btnOpenFund');
+  if (btnSubmitTrade) {
+    btnSubmitTrade.disabled = isOffline;
+    if (isOffline) {
+      document.getElementById('btnSubmitText').textContent = 'Offline — Trading Blocked';
+    } else {
+      updateTradeEstimate();
     }
-  } catch (e) {
-    console.warn('Initial auth connection warning:', e.message);
+  }
+  if (btnOpenFund && isSignedIn) {
+    btnOpenFund.disabled = isOffline;
+    btnOpenFund.style.opacity = isOffline ? '0.5' : '1';
+  }
+
+  // Render cached balances/history if offline while signed in
+  if (isSignedIn && state.wallets.length > 0) {
+    renderCachedWalletView();
+  }
+  if (isSignedIn && state.transactions.length >= 0) {
+    renderHistory(state.transactions, isOffline);
+  }
+}
+
+function openAuthModal(mode = 'login') {
+  setAuthMode(mode);
+  document.getElementById('authErrorBox').classList.add('hidden');
+  document.getElementById('modalAuth').classList.remove('hidden');
+}
+
+function closeAuthModal() {
+  document.getElementById('modalAuth').classList.add('hidden');
+}
+
+function setAuthMode(mode) {
+  state.authMode = mode;
+  document.getElementById('btnAuthModeLogin').classList.toggle('active', mode === 'login');
+  document.getElementById('btnAuthModeRegister').classList.toggle('active', mode === 'register');
+
+  const isReg = mode === 'register';
+  document.getElementById('groupFullName').classList.toggle('hidden', !isReg);
+  document.getElementById('btnFillDemo').classList.toggle('hidden', isReg);
+  document.getElementById('authModalTitle').textContent = isReg ? 'Create Account' : 'Sign In';
+  document.getElementById('authModalDesc').textContent = isReg
+    ? 'Register a new account with isolated multi-currency wallets.'
+    : 'Access your personal currency wallets and transaction ledger.';
+  document.getElementById('btnAuthText').textContent = isReg ? 'Register & Sign In' : 'Sign In';
+  document.getElementById('authErrorBox').classList.add('hidden');
+}
+
+function fillDemoCredentials() {
+  document.getElementById('inputAuthEmail').value = 'student@vizja.pl';
+  document.getElementById('inputAuthPassword').value = 'Password123!';
+}
+
+async function submitAuthForm() {
+  const errBox = document.getElementById('authErrorBox');
+  const errMsg = document.getElementById('authErrorMsg');
+  const submitBtn = document.getElementById('btnSubmitAuth');
+  const spinner = document.getElementById('authSpinner');
+  const btnText = document.getElementById('btnAuthText');
+
+  errBox.classList.add('hidden');
+
+  const email = document.getElementById('inputAuthEmail').value.trim();
+  const password = document.getElementById('inputAuthPassword').value;
+  const fullName = document.getElementById('inputAuthFullName').value.trim();
+
+  if (!email || !password || (state.authMode === 'register' && !fullName)) {
+    errBox.classList.remove('hidden');
+    errMsg.textContent = 'Please complete all required fields.';
+    return;
+  }
+
+  submitBtn.disabled = true;
+  spinner.classList.remove('hidden');
+  btnText.textContent = state.authMode === 'register' ? 'Registering...' : 'Signing In...';
+
+  try {
+    if (state.authMode === 'register') {
+      await apiRequest('/auth/register', 'POST', { email, password, fullName });
+    }
+
+    const loginData = await apiRequest('/auth/login', 'POST', { email, password });
+    state.token = loginData.token;
+    state.user = loginData.user;
+    state.wallets = [];
+    state.transactions = [];
+    saveLocalCache();
+
+    closeAuthModal();
+    updateAuthUI();
+
+    await Promise.all([loadBalances(), loadHistory()]);
+  } catch (err) {
+    errBox.classList.remove('hidden');
+    errMsg.textContent = err.isNetworkError
+      ? 'Cannot sign in while offline or unreachable. Connect to authenticate.'
+      : err.message;
+  } finally {
+    submitBtn.disabled = false;
+    spinner.classList.add('hidden');
+    btnText.textContent = state.authMode === 'register' ? 'Register & Sign In' : 'Sign In';
+  }
+}
+
+function handleSessionExpired(reason) {
+  state.token = null;
+  state.user = null;
+  state.wallets = [];
+  state.transactions = [];
+  saveLocalCache();
+  updateAuthUI();
+  openAuthModal('login');
+  const errBox = document.getElementById('authErrorBox');
+  document.getElementById('authErrorMsg').textContent = reason || 'Session expired. Please sign in again.';
+  errBox.classList.remove('hidden');
+}
+
+function logout() {
+  state.token = null;
+  state.user = null;
+  state.wallets = [];
+  state.transactions = [];
+  state.portfolioTotal = 0;
+  state.balancesCachedAt = null;
+  state.txCachedAt = null;
+  saveLocalCache();
+  updateAuthUI();
+}
+
+async function verifySignedInSessionOnStartup() {
+  if (!state.token || state.networkState === 'offline') return;
+  try {
+    const profile = await apiRequest('/auth/me', 'GET');
+    state.user = profile;
+    saveLocalCache();
+  } catch (err) {
+    // Keep cached signed-in view if network is unreachable; only clear on 401
+    if (!err.isNetworkError && err.status === 401) {
+      logout();
+    }
   }
 }
 
@@ -180,7 +395,6 @@ async function ensureAuthenticated() {
 
 async function loadRates() {
   const spinner = document.getElementById('ratesSpinner');
-  const ratesList = document.getElementById('ratesList');
   const cue = document.getElementById('ratesFreshnessCue');
 
   spinner.classList.remove('hidden');
@@ -189,13 +403,18 @@ async function loadRates() {
   try {
     const data = await apiRequest('/rates/latest', 'GET');
     state.rates = data.rates || [];
-    state.ratesPublishedAt = data.ratesPublishedAt;
+    state.ratesCachedAt = new Date().toISOString();
+    saveLocalCache();
 
     renderRates();
-    cue.textContent = `Live NBP Rates • Updated ${new Date().toLocaleTimeString()} (TTL: 15m)`;
+    cue.textContent = `Live NBP Rates • Updated ${new Date(state.ratesCachedAt).toLocaleTimeString()} (TTL: 15m)`;
   } catch (err) {
-    if (err.isNetworkError) {
-      cue.textContent = '⚠️ Using cached rates (Network unreachable)';
+    if (err.isNetworkError && state.rates.length > 0) {
+      renderRates();
+      const cachedLabel = state.ratesCachedAt ? new Date(state.ratesCachedAt).toLocaleTimeString() : 'earlier';
+      cue.textContent = `⚠️ Offline — Showing rates cached at ${cachedLabel}`;
+    } else if (err.isNetworkError) {
+      cue.textContent = '⚠️ Offline — No cached rates stored yet.';
     } else {
       cue.textContent = `Error: ${err.message}`;
     }
@@ -259,25 +478,26 @@ function updateTradeEstimate() {
   document.getElementById('addonCurrency').textContent = currency;
 
   const rateObj = state.rates.find(r => r.code === currency);
-  if (!rateObj) return;
-
-  const rate = state.tradeType === 'BUY' ? rateObj.sellRate : rateObj.buyRate;
-  const totalPln = (amount * rate).toFixed(2);
-
-  document.getElementById('estRate').textContent = `1 ${currency} = ${rate.toFixed(4)} PLN`;
-  document.getElementById('estTotal').textContent = `${totalPln} PLN`;
+  if (rateObj) {
+    const rate = state.tradeType === 'BUY' ? rateObj.sellRate : rateObj.buyRate;
+    const totalPln = (amount * rate).toFixed(2);
+    document.getElementById('estRate').textContent = `1 ${currency} = ${rate.toFixed(4)} PLN`;
+    document.getElementById('estTotal').textContent = `${totalPln} PLN`;
+  }
 
   const btnText = document.getElementById('btnSubmitText');
-  btnText.textContent = state.tradeType === 'BUY'
-    ? `Confirm Buy ${amount > 0 ? amount : ''} ${currency}`
-    : `Confirm Sell ${amount > 0 ? amount : ''} ${currency}`;
+  if (state.networkState !== 'offline') {
+    btnText.textContent = state.tradeType === 'BUY'
+      ? `Confirm Buy ${amount > 0 ? amount : ''} ${currency}`
+      : `Confirm Sell ${amount > 0 ? amount : ''} ${currency}`;
+  }
 
-  // Hide previous validation errors on input change
   document.getElementById('tradeValidationError').classList.add('hidden');
 }
 
 async function submitTradeAction() {
   const errorBox = document.getElementById('tradeValidationError');
+  const errorTitle = document.getElementById('tradeErrorTitle');
   const errorMsg = document.getElementById('tradeErrorMessage');
   const submitBtn = document.getElementById('btnSubmitTrade');
   const spinner = document.getElementById('submitSpinner');
@@ -285,17 +505,28 @@ async function submitTradeAction() {
 
   errorBox.classList.add('hidden');
 
-  const currency = document.getElementById('selectTradeCurrency').value;
-  const amount = parseFloat(document.getElementById('inputTradeAmount').value);
-
-  // Client pre-validation
-  if (isNaN(amount) || amount <= 0) {
-    errorBox.classList.remove('hidden');
-    errorMsg.textContent = 'Please enter a valid positive amount greater than zero.';
+  if (!state.token) {
+    openAuthModal('login');
     return;
   }
 
-  // 1. Show Loading State (Tap initiates action)
+  if (state.networkState === 'offline') {
+    errorTitle.textContent = 'Offline — Action Blocked';
+    errorMsg.textContent = 'Cannot execute trade without server confirmation. Balances were not modified.';
+    errorBox.classList.remove('hidden');
+    return;
+  }
+
+  const currency = document.getElementById('selectTradeCurrency').value;
+  const amount = parseFloat(document.getElementById('inputTradeAmount').value);
+
+  if (isNaN(amount) || amount <= 0) {
+    errorTitle.textContent = 'Validation Error';
+    errorMsg.textContent = 'Please enter a valid positive amount greater than zero.';
+    errorBox.classList.remove('hidden');
+    return;
+  }
+
   submitBtn.disabled = true;
   spinner.classList.remove('hidden');
   btnText.textContent = 'Processing Transaction with Service...';
@@ -306,52 +537,62 @@ async function submitTradeAction() {
     : { sourceCurrency: currency, sourceAmount: amount };
 
   try {
-    // 2. Dispatch data-changing action with X-Idempotency-Key
     const receipt = await apiRequest(endpoint, 'POST', body, true);
-
-    // 3. Show Confirmed Success State
     showReceiptModal(receipt);
 
-    // Reset input
     document.getElementById('inputTradeAmount').value = '';
     updateTradeEstimate();
 
-    // Refresh balances
-    loadBalances();
+    await Promise.all([loadBalances(), loadHistory()]);
   } catch (err) {
-    // 4. Distinguish Validation Failure from Network Access Failure
-    if (err.isValidationError) {
-      errorBox.classList.remove('hidden');
+    if (err.isValidationError || err.isAuthError) {
+      errorTitle.textContent = err.isAuthError ? 'Authorisation Rejected' : 'Validation Error';
       errorMsg.textContent = err.message;
+      errorBox.classList.remove('hidden');
+    } else if (err.isNetworkError) {
+      errorTitle.textContent = 'Connection Interrupted — Outcome Unconfirmed';
+      errorMsg.textContent = 'Could not reach server to confirm transaction. Refresh balances once back online before retrying.';
+      errorBox.classList.remove('hidden');
     }
-    // Network errors are automatically presented on the top network banner
   } finally {
-    submitBtn.disabled = false;
+    submitBtn.disabled = state.networkState === 'offline';
     spinner.classList.add('hidden');
     updateTradeEstimate();
   }
 }
 
 // ============================================================================
-// 5. WALLET BALANCES & SIMULATED FUNDING WRITE PATH
+// 5. WALLET BALANCES, SIMULATED FUNDING & TRANSACTION HISTORY
 // ============================================================================
 
+function renderCachedWalletView() {
+  document.getElementById('portfolioTotal').textContent = `${Number(state.portfolioTotal || 0).toFixed(2)} PLN`;
+  const syncLabel = state.balancesCachedAt ? new Date(state.balancesCachedAt).toLocaleTimeString() : 'Unknown';
+  document.getElementById('portfolioLastSync').textContent = state.networkState === 'offline'
+    ? `⚠️ Offline — Cached snapshot from ${syncLabel}`
+    : `Last synced: ${syncLabel}`;
+
+  const plnWallet = (state.wallets || []).find(w => w.currency === 'PLN');
+  if (plnWallet) {
+    document.getElementById('headerBalancePln').textContent = `${plnWallet.balance.toFixed(2)} zł`;
+  }
+  renderWallets(state.wallets || []);
+}
+
 async function loadBalances() {
+  if (!state.token) return;
   try {
     const data = await apiRequest('/wallet/balances', 'GET');
     state.portfolioTotal = data.portfolioTotalPln;
+    state.wallets = data.wallets || [];
+    state.balancesCachedAt = data.lastSyncedAt || new Date().toISOString();
+    saveLocalCache();
 
-    document.getElementById('portfolioTotal').textContent = `${data.portfolioTotalPln.toFixed(2)} PLN`;
-    document.getElementById('portfolioLastSync').textContent = `Last synced: ${new Date(data.lastSyncedAt).toLocaleTimeString()}`;
-
-    const plnWallet = (data.wallets || []).find(w => w.currency === 'PLN');
-    if (plnWallet) {
-      document.getElementById('headerBalancePln').textContent = `${plnWallet.balance.toFixed(2)} zł`;
-    }
-
-    renderWallets(data.wallets || []);
+    renderCachedWalletView();
   } catch (err) {
-    console.warn('Balance load warning:', err.message);
+    if (err.isNetworkError && state.wallets.length > 0) {
+      renderCachedWalletView();
+    }
   }
 }
 
@@ -373,7 +614,67 @@ function renderWallets(wallets) {
   }
 }
 
+async function loadHistory() {
+  if (!state.token) return;
+  const cue = document.getElementById('historyFreshnessCue');
+  try {
+    const data = await apiRequest('/transactions/history', 'GET');
+    state.transactions = data.transactions || [];
+    state.txCachedAt = new Date().toISOString();
+    saveLocalCache();
+
+    renderHistory(state.transactions, false);
+    cue.textContent = `Authoritative ledger for ${state.user?.email} • Synced ${new Date(state.txCachedAt).toLocaleTimeString()}`;
+  } catch (err) {
+    if (err.isNetworkError) {
+      renderHistory(state.transactions, true);
+      const cachedTime = state.txCachedAt ? new Date(state.txCachedAt).toLocaleTimeString() : 'earlier';
+      cue.textContent = `⚠️ Offline — Showing cached history from ${cachedTime}`;
+    }
+  }
+}
+
+function renderHistory(transactions, isOffline) {
+  const list = document.getElementById('historyList');
+  if (!list) return;
+  list.innerHTML = '';
+
+  if (!transactions || transactions.length === 0) {
+    list.innerHTML = `<div class="wallet-row"><span style="color:#64748b; font-size:8.5pt;">${isOffline ? 'No cached transactions available offline.' : 'No transactions recorded yet for your account.'}</span></div>`;
+    return;
+  }
+
+  for (const tx of transactions) {
+    const card = document.createElement('div');
+    card.className = 'history-card';
+    const badgeClass = tx.type === 'FUND' ? 'type-fund' : tx.type === 'BUY' ? 'type-buy' : 'type-sell';
+    const summary = tx.type === 'FUND'
+      ? `+${tx.targetAmount.toFixed(2)} PLN (Simulated)`
+      : `${tx.sourceAmount} ${tx.sourceCurrency} → ${tx.targetAmount} ${tx.targetCurrency}`;
+
+    card.innerHTML = `
+      <div class="history-top">
+        <span class="history-type ${badgeClass}">${tx.type}</span>
+        <span class="history-amount">${summary}</span>
+      </div>
+      <div class="history-meta">
+        <span>Rate: ${tx.exchangeRate.toFixed(4)}</span>
+        <span>${new Date(tx.executedAt).toLocaleString()}</span>
+      </div>
+    `;
+    list.appendChild(card);
+  }
+}
+
 function openFundModal() {
+  if (!state.token) {
+    openAuthModal('login');
+    return;
+  }
+  if (state.networkState === 'offline') {
+    showNetworkError('Offline: Simulated account funding requires server confirmation.');
+    return;
+  }
   document.getElementById('modalFund').classList.remove('hidden');
   document.getElementById('fundValidationError').classList.add('hidden');
 }
@@ -406,12 +707,12 @@ async function submitFundAction() {
     const receipt = await apiRequest('/wallet/fund', 'POST', { amountPln: amount }, true);
     closeFundModal();
     showReceiptModal(receipt);
-    loadBalances();
+    await Promise.all([loadBalances(), loadHistory()]);
   } catch (err) {
-    if (err.isValidationError) {
-      errorBox.classList.remove('hidden');
-      errorMsg.textContent = err.message;
-    }
+    errorBox.classList.remove('hidden');
+    errorMsg.textContent = err.isNetworkError
+      ? 'Connection lost before confirmation. Balances were not invented locally.'
+      : err.message;
   } finally {
     submitBtn.disabled = false;
     spinner.classList.add('hidden');
@@ -470,11 +771,14 @@ function switchTab(tabId) {
   } else if (tabId === 'wallet') {
     document.getElementById('tabWallet').classList.add('active');
     document.getElementById('navWallet').classList.add('active');
-    loadBalances();
+    if (state.token && state.networkState !== 'offline') loadBalances();
+  } else if (tabId === 'history') {
+    document.getElementById('tabHistory').classList.add('active');
+    document.getElementById('navHistory').classList.add('active');
+    if (state.token && state.networkState !== 'offline') loadHistory();
   }
 }
 
-// Clock updater
 function startClock() {
   const update = () => {
     const d = new Date();
@@ -485,10 +789,13 @@ function startClock() {
   setInterval(update, 1000);
 }
 
-// Initialize on page load
 window.addEventListener('DOMContentLoaded', async () => {
   startClock();
-  await ensureAuthenticated();
+  loadLocalCache();
+  updateAuthUI();
+  await verifySignedInSessionOnStartup();
   await loadRates();
-  await loadBalances();
+  if (state.token) {
+    await Promise.all([loadBalances(), loadHistory()]);
+  }
 });
