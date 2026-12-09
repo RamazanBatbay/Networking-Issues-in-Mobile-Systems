@@ -19,8 +19,9 @@ const config = {
     : path.resolve(__dirname, '../data/exchange.db'),
 
   // External NBP API
-  nbpBaseUrl: process.env.NBP_API_BASE_URL || 'http://api.nbp.pl/api/exchangerates',
+  nbpBaseUrl: process.env.NBP_API_BASE_URL || 'https://api.nbp.pl/api/exchangerates',
   nbpCacheTtlMs: parseInt(process.env.NBP_CACHE_TTL_MS || '3600000', 10), // 1 hour
+  nbpTimeoutMs: parseInt(process.env.NBP_TIMEOUT_MS || '4000', 10), // 4 seconds
 
   // Network Resilience Policies
   requestTimeoutMs: parseInt(process.env.REQUEST_TIMEOUT_MS || '5000', 10), // 5 seconds

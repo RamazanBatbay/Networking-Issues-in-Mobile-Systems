@@ -110,9 +110,13 @@ function createRouter({ authController, rateController, walletController, tradeC
           });
         }
 
-        // --- RATES ROUTES (READ PATH - Public Read-Only) ---
+        // --- RATES ROUTES (READ PATH - Public Read-Only + NBP Proxy) ---
         if (method === 'GET' && pathname === '/api/rates/latest') {
           return rateController.getLatest(req, res);
+        }
+
+        if (method === 'GET' && pathname === '/api/rates/history') {
+          return rateController.getHistory(req, res);
         }
 
         // --- WALLET ROUTES (USER-SCOPED READ & WRITE PATHS) ---

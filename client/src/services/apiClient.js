@@ -43,6 +43,24 @@ class MobileApiClient {
     return this.get('/auth/me');
   }
 
+  async getLatestRates({ refresh = false, simulateFailure = false, strictExternal = false } = {}) {
+    const params = [];
+    if (refresh) params.push('refresh=1');
+    if (simulateFailure) params.push('simulateFailure=1');
+    if (strictExternal) params.push('strictExternal=1');
+    const qs = params.length ? `?${params.join('&')}` : '';
+    return this.get(`/rates/latest${qs}`);
+  }
+
+  async getHistoricalRates(currency = 'EUR', days = 15, { simulateFailure = false, strictExternal = false } = {}) {
+    const extra = [
+      simulateFailure ? 'simulateFailure=1' : '',
+      strictExternal ? 'strictExternal=1' : ''
+    ].filter(Boolean).join('&');
+    const suffix = extra ? `&${extra}` : '';
+    return this.get(`/rates/history?currency=${encodeURIComponent(currency)}&days=${days}${suffix}`);
+  }
+
   async getTransactionHistory(page = 1, limit = 20) {
     return this.get(`/transactions/history?page=${page}&limit=${limit}`);
   }

@@ -134,7 +134,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
   - [x] **M1 Final PDF Report**: [docs/M1_Conceptual_Design_Report.pdf](docs/M1_Conceptual_Design_Report.pdf)
   - [x] **M1 REST API Specification**: [docs/api_contract.md](docs/api_contract.md)
   - [x] **M1 Editable Diagrams**: [docs/diagrams/](docs/diagrams/)
-- **M2 (Weeks 5–8): Working Client/Server Prototype [IN PROGRESS]**
+- **M2 (Weeks 5–8): Working Client/Server Prototype [COMPLETED]**
   - [x] **Lab 05**: Web Service & Database Foundation ([lab05_service_and_database_foundation.md](docs/lab05_service_and_database_foundation.md))
     - Schema & SQLite database engine (`node:sqlite` WAL mode, strict foreign keys)
     - Complete Read Path (`GET /api/rates/latest` with 15m `Cache-Control` freshness cue)
@@ -155,7 +155,12 @@ A primary requirement of this project is **explicit handling of unreliable mobil
     - Strict per-user isolation (`authorizeOwner` anti-IDOR `403`, caller-scoped `idempotency_keys`, user-scoped `GET /api/transactions/history`)
     - Signed-in offline view preserving cached snapshots while blocking writes without inventing operations
     - 29-test automated auth & access-control test suite (`tests/test_lab07_auth.js`)
-  - [ ] **Lab 08**: External Data or Location Data and M2 Prototype Submission
+  - [x] **Lab 08 & M2 Prototype**: External NBP Data & Mobile Transactions ([lab08_external_data_and_m2.md](docs/lab08_external_data_and_m2.md))
+    - Live National Bank of Poland API integration (`Tables A & C` current + `Table A` historical series)
+    - SQLite caching (`rates_cache` & `rates_history_cache`) with documented seeded test substitute
+    - Explicit external-data failure handling (`503 EXTERNAL_DATA_UNAVAILABLE` & fallback cues) shown in client UI
+    - Client SVG historical trend chart (`7D` / `15D` / `30D`) and `🌐 NBP: OK / Down` outage simulator
+    - 26-test automated NBP & M2 prototype test suite (`tests/test_lab08_nbp_m2.js`)
 - **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
 
@@ -177,6 +182,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   ├── lab05_service_and_database_foundation.md # Lab 05 Service & DB foundation & query cost analysis
 │   ├── lab06_client_service_communication.md    # Lab 06 Client communication & agent architecture analysis
 │   ├── lab07_registration_login_and_authorisation.md # Lab 07 Auth, access control & DATA ON AIR analysis
+│   ├── lab08_external_data_and_m2.md            # Lab 08 NBP API integration & M2 Prototype evidence
 │   └── diagrams/                                # Editable diagram files (Mermaid) + rendered SVGs
 │       ├── architecture_overview.mermaid / .svg
 │       ├── class_diagram.mermaid
@@ -203,6 +209,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   └── README.md
 └── tests/                                       # Integration & Network-Failure Test Scripts
     ├── README.md
-    └── test_lab07_auth.js                       # 29-test Auth, IDOR & Access Control suite
+    ├── test_lab07_auth.js                       # 29-test Auth, IDOR & Access Control suite
+    └── test_lab08_nbp_m2.js                     # 26-test NBP live/history/503 & M2 prototype suite
 ```
 

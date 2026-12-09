@@ -8,10 +8,10 @@ The mobile client provides:
    - Interactive Login and Registration modal (`POST /api/auth/login`, `POST /api/auth/register`).
    - Session persistence (`localStorage`) preserving the signed-in view and cached read-only snapshots across reloads or offline drops without ever inventing successful transactions.
    - Protected UI gates on `Trade`, `Wallet`, and `History` tabs when signed out (independently enforced at the service boundary).
-2. **Representative Read Screen (`Rates Tab`)**:
-   - Queries `GET /api/rates/latest`.
-   - Displays live NBP exchange rates (EUR, USD, GBP, CHF) against PLN.
-   - Shows retrieval timestamp cue (*"Live NBP Rates • Updated [Time]"*) and offline cache indicator.
+2. **Representative Read Screen & NBP Historical Chart (`Rates Tab`)**:
+   - Queries `GET /api/rates/latest` and `GET /api/rates/history?currency=...&days=...`.
+   - Displays live NBP exchange rates (EUR, USD, GBP, CHF) against PLN and an SVG historical trend chart (`7D`, `15D`, `30D`).
+   - Shows retrieval timestamp cue (*"Live NBP Rates • Updated [Time]"*), fallback substitute notices, and explicit **External NBP API Failure (`503`)** banners.
    - Renders animated loading spinners during network requests.
 3. **Representative Write Screen (`Trade Tab`)**:
    - Executes currency purchases (`POST /api/trade/buy`) and sales (`POST /api/trade/sell`).
@@ -29,8 +29,8 @@ The mobile client provides:
    - **Validation Failure (`400`/`409`/`422`/`428`)**: Insufficient balance, invalid currency, or negative amounts appear as an in-card alert box.
    - **Authorisation Rejection (`401`/`403`)**: Expired/invalid tokens trigger re-authentication; forbidden actions display explicit rejection notices.
    - **Network Unavailable**: Loss of connection, server unreachable, or offline mode triggers the top red network alert banner with a "Retry" button.
-7. **Interactive Network Simulator**:
-   - Integrated toggle bar allowing instant simulation of `🟢 Online`, `🟡 Slow 3G (3.0s Latency)`, and `🔴 Offline`.
+7. **Interactive Network & External API Simulator**:
+   - Integrated toggle bar allowing instant simulation of `🟢 4G`, `🟡 3G (3.0s Latency)`, `🔴 Off`, and `🌐 NBP: OK / Down` (upstream external-data outage simulation).
 
 ---
 

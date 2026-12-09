@@ -108,48 +108,37 @@
 `GET /api/rates/latest`
 
 - **Description:** Returns the latest foreign exchange rates for EUR, USD, GBP, CHF against PLN retrieved from the National Bank of Poland (NBP API Tables A and C).
+- **Query Parameters:**
+  - `refresh=1` (optional): Bypasses server TTL cache to query live NBP API.
+  - `simulateFailure=1` (optional): Simulates upstream NBP API outage for failure testing.
+  - `strictExternal=1` (optional): Returns `503 Service Unavailable` instead of cached fallback when NBP is unreachable.
 - **Caching Policy:** Server caches NBP response with a 1-hour TTL. Mobile client caches with a 15-minute TTL.
 
 #### Responses:
 - **`200 OK`**:
   ```json
   {
-    "source": "National Bank of Poland (NBP)",
-    "publicationDate": "2026-10-31",
-    "serverTimestamp": "2026-11-01T13:15:00.000Z",
+    "source": "National Bank of Poland (NBP API Tables A & C)",
+    "externalSourceStatus": "LIVE_NBP",
+    "isCachedFallback": false,
+    "externalError": null,
+    "effectiveDate": "2026-12-09",
+    "serverTimestamp": "2026-12-09T19:00:00.000Z",
+    "ratesPublishedAt": "2026-12-09T19:00:00.000Z",
+    "ratesCount": 4,
     "rates": [
       {
         "currency": "Euro",
         "code": "EUR",
-        "buyRate": 4.3120,
-        "sellRate": 4.3990,
-        "midRate": 4.3555
-      },
-      {
-        "currency": "US Dollar",
-        "code": "USD",
-        "buyRate": 3.9850,
-        "sellRate": 4.0650,
-        "midRate": 4.0250
-      },
-      {
-        "currency": "British Pound",
-        "code": "GBP",
-        "buyRate": 5.1200,
-        "sellRate": 5.2230,
-        "midRate": 5.1715
-      },
-      {
-        "currency": "Swiss Franc",
-        "code": "CHF",
-        "buyRate": 4.5800,
-        "sellRate": 4.6720,
-        "midRate": 4.6260
+        "buyRate": 4.2420,
+        "sellRate": 4.3280,
+        "midRate": 4.2850,
+        "effectiveDate": "2026-12-09"
       }
     ]
   }
   ```
-- **`503 Service Unavailable`**: NBP API is unreachable and no server cache exists.
+- **`503 Service Unavailable`**: Returned when NBP API is unreachable and `strictExternal=1` (or no cache exists), with `{ "error": "...", "code": "EXTERNAL_DATA_UNAVAILABLE", "externalSourceStatus": "NBP_UNAVAILABLE" }`.
 
 ---
 
@@ -158,22 +147,29 @@
 
 - **Query Parameters:**
   - `currency` (required): ISO code (`EUR`, `USD`, `GBP`, `CHF`).
-  - `days` (optional, default `30`): Integer (e.g., 7, 30, 90).
+  - `days` (optional, default `30`, max `90`): Integer number of NBP publications.
+  - `simulateFailure=1`, `strictExternal=1` (optional): Failure simulation flags.
 
 #### Responses:
 - **`200 OK`**:
   ```json
   {
     "currency": "EUR",
-    "startDate": "2026-10-02",
-    "endDate": "2026-11-01",
+    "currencyName": "Euro",
+    "source": "National Bank of Poland (NBP API Table A History)",
+    "externalSourceStatus": "LIVE_NBP",
+    "isCachedFallback": false,
+    "startDate": "2026-11-25",
+    "endDate": "2026-12-09",
+    "serverTimestamp": "2026-12-09T19:00:00.000Z",
     "points": [
-      { "date": "2026-10-02", "rate": 4.2980 },
-      { "date": "2026-10-03", "rate": 4.3015 },
-      { "date": "2026-11-01", "rate": 4.3555 }
+      { "date": "2026-11-25", "rate": 4.2980 },
+      { "date": "2026-12-09", "rate": 4.2850 }
     ]
   }
   ```
+- **`400 Bad Request`**: Unsupported currency code.
+- **`503 Service Unavailable`**: Upstream NBP historical endpoint unreachable under strict mode or empty cache.
 
 ---
 

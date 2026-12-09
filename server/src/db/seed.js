@@ -9,15 +9,12 @@ const { hashPassword } = require('../utils/crypto');
 function seedDatabase(db = getDatabase()) {
   console.log('[Seed] Seeding database with initial rates and test user...');
 
-  // 1. Seed Initial Rates Cache
+  // 1. Seed Initial Rates Cache (only if empty so live NBP rates are not overwritten)
+  const rateCount = db.prepare('SELECT COUNT(*) as cnt FROM rates_cache').get().cnt;
   const insertRate = db.prepare(`
-    INSERT INTO rates_cache (currency_code, currency_name, buy_rate, sell_rate, mid_rate, source, last_retrieved_at)
-    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(currency_code) DO UPDATE SET
-      buy_rate = excluded.buy_rate,
-      sell_rate = excluded.sell_rate,
-      mid_rate = excluded.mid_rate,
-      last_retrieved_at = datetime('now');
+    INSERT INTO rates_cache (currency_code, currency_name, buy_rate, sell_rate, mid_rate, effective_date, source, last_retrieved_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(currency_code) DO NOTHING;
   `);
 
   const initialRates = [
@@ -27,10 +24,33 @@ function seedDatabase(db = getDatabase()) {
     { code: 'CHF', name: 'Swiss Franc', buy: 4.5800, sell: 4.6720, mid: 4.6260 }
   ];
 
-  for (const r of initialRates) {
-    insertRate.run(r.code, r.name, r.buy, r.sell, r.mid, 'NBP_TABLE_A_C_SIMULATED');
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (rateCount === 0) {
+    for (const r of initialRates) {
+      insertRate.run(r.code, r.name, r.buy, r.sell, r.mid, todayIso, 'NBP_TABLE_A_C_SIMULATED');
+    }
+    console.log(`[Seed] Seeded ${initialRates.length} initial substitute exchange rates.`);
   }
-  console.log(`[Seed] Seeded ${initialRates.length} exchange rates.`);
+
+  // 1b. Seed Historical Rates Substitute (only if empty)
+  const historyCount = db.prepare('SELECT COUNT(*) as cnt FROM rates_history_cache').get().cnt;
+  if (historyCount === 0) {
+    const insertHistory = db.prepare(`
+      INSERT OR IGNORE INTO rates_history_cache (currency_code, effective_date, mid_rate, source)
+      VALUES (?, ?, ?, 'NBP_TABLE_A_SIMULATED')
+    `);
+    for (const r of initialRates) {
+      for (let daysAgo = 14; daysAgo >= 0; daysAgo--) {
+        const d = new Date(Date.now() - daysAgo * 86400000);
+        const dateStr = d.toISOString().slice(0, 10);
+        // Deterministic slight daily variation for realistic substitute trend
+        const wave = Math.sin(daysAgo * 0.6) * 0.035;
+        const rateVal = parseFloat((r.mid + wave).toFixed(4));
+        insertHistory.run(r.code, dateStr, rateVal);
+      }
+    }
+    console.log('[Seed] Seeded 15-day simulated historical exchange rate substitute.');
+  }
 
   // 2. Seed Default Test User (student@vizja.pl / Password123!)
   const checkUser = db.prepare('SELECT id FROM users WHERE email = ?');

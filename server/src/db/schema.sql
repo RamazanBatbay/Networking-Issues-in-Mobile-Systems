@@ -69,7 +69,20 @@ CREATE TABLE IF NOT EXISTS rates_cache (
     buy_rate REAL NOT NULL,
     sell_rate REAL NOT NULL,
     mid_rate REAL NOT NULL,
+    effective_date TEXT,
     source TEXT NOT NULL DEFAULT 'NBP_TABLE_A_C',
     last_retrieved_at TEXT DEFAULT (datetime('now'))
 );
+
+-- 6. RATES_HISTORY_CACHE Table (Historical NBP Time Series)
+CREATE TABLE IF NOT EXISTS rates_history_cache (
+    currency_code TEXT NOT NULL,
+    effective_date TEXT NOT NULL,
+    mid_rate REAL NOT NULL,
+    source TEXT NOT NULL DEFAULT 'NBP_TABLE_A',
+    retrieved_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (currency_code, effective_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rates_history_curr_date ON rates_history_cache(currency_code, effective_date DESC);
 

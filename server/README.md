@@ -10,9 +10,10 @@ The service provides:
    - `POST /api/auth/login`: HS256 JWT session token issuance (24-hour validity).
    - `GET /api/auth/me`: Verified caller identity lookup.
    - Strict `authorizeOwner` anti-IDOR guard (`403 Forbidden` on cross-user access attempts) and caller-scoped idempotency keys.
-3. **Complete Read Paths**:
+3. **Complete Read Paths & NBP External Integration**:
    - `GET /health`: Health check and status.
-   - `GET /api/rates/latest`: Current NBP exchange rates for EUR, USD, GBP, CHF with 15-minute `Cache-Control` freshness cue.
+   - `GET /api/rates/latest`: Live National Bank of Poland (NBP Tables A & C) exchange rates with SQLite cache fallback and explicit `503` external failure handling.
+   - `GET /api/rates/history`: Historical NBP Table A time series (`?currency=EUR&days=15`) persisted in `rates_history_cache`.
    - `GET /api/wallet/balances`: Authoritative multi-currency portfolio breakdown (Authenticated, caller-scoped).
    - `GET /api/transactions/history`: Chronological transaction audit ledger (Authenticated, caller-scoped).
 4. **Complete Write Paths**:

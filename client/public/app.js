@@ -17,6 +17,7 @@ const state = {
   user: null,
   authMode: 'login', // 'login' | 'register'
   networkState: 'online', // 'online' | 'slow' | 'offline'
+  simulateNbpFailure: false,
   currentTab: 'rates',
   rates: [],
   ratesCachedAt: null,
@@ -98,6 +99,20 @@ function setNetworkState(netState) {
   updateAuthUI();
 }
 
+function toggleNbpOutage() {
+  state.simulateNbpFailure = !state.simulateNbpFailure;
+  const btn = document.getElementById('btnNbpToggle');
+  if (state.simulateNbpFailure) {
+    btn.textContent = '🌐 NBP: Down';
+    btn.classList.add('sim-btn-danger');
+  } else {
+    btn.textContent = '🌐 NBP: OK';
+    btn.classList.remove('sim-btn-danger');
+  }
+  loadRates(true);
+  loadRateHistory();
+}
+
 function showNetworkError(message) {
   const banner = document.getElementById('networkBanner');
   document.getElementById('networkBannerText').textContent = message;
@@ -176,7 +191,8 @@ async function apiRequest(endpoint, method = 'GET', body = null, requireIdempote
 
     return data;
   } catch (err) {
-    if (!err.isValidationError && !err.isAuthError) {
+    // Only a thrown fetch (no HTTP status) means the server was unreachable; 5xx replies are server answers
+    if (err.status === undefined) {
       showNetworkError('Network Connection Failure: Unable to reach server. Please check your link.');
       err.isNetworkError = true;
     }
@@ -375,6 +391,20 @@ function logout() {
   updateAuthUI();
 }
 
+function toggleNbpOutage() {
+  state.simulateNbpFailure = !state.simulateNbpFailure;
+  const btn = document.getElementById('btnNbpToggle');
+  if (state.simulateNbpFailure) {
+    btn.textContent = '🌐 NBP: Down';
+    btn.classList.add('sim-btn-danger');
+  } else {
+    btn.textContent = '🌐 NBP: OK';
+    btn.classList.remove('sim-btn-danger');
+  }
+  loadRates(true);
+  loadRateHistory();
+}
+
 async function verifySignedInSessionOnStartup() {
   if (!state.token || state.networkState === 'offline') return;
   try {
@@ -393,23 +423,54 @@ async function verifySignedInSessionOnStartup() {
 // 3. REPRESENTATIVE READ PATH: LOAD EXCHANGE RATES
 // ============================================================================
 
-async function loadRates() {
+async function loadRates(forceRefresh = false) {
   const spinner = document.getElementById('ratesSpinner');
   const cue = document.getElementById('ratesFreshnessCue');
+  const nbpBanner = document.getElementById('nbpFailureBanner');
+  const nbpTitle = document.getElementById('nbpFailureTitle');
+  const nbpMsg = document.getElementById('nbpFailureMessage');
 
   spinner.classList.remove('hidden');
-  cue.textContent = 'Updating rates from service...';
+  cue.textContent = 'Updating rates from NBP service...';
+  nbpBanner.classList.add('hidden');
+
+  const queryParams = [];
+  if (forceRefresh) queryParams.push('refresh=1');
+  if (state.simulateNbpFailure) {
+    queryParams.push('simulateFailure=1');
+    // Request strict failure if toggled explicitly so external-data failure is shown clearly
+    queryParams.push('strictExternal=1');
+  }
+  const qs = queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
 
   try {
-    const data = await apiRequest('/rates/latest', 'GET');
+    const data = await apiRequest(`/rates/latest${qs}`, 'GET');
     state.rates = data.rates || [];
     state.ratesCachedAt = new Date().toISOString();
     saveLocalCache();
 
     renderRates();
-    cue.textContent = `Live NBP Rates • Updated ${new Date(state.ratesCachedAt).toLocaleTimeString()} (TTL: 15m)`;
+
+    if (data.isCachedFallback) {
+      nbpBanner.classList.remove('hidden');
+      nbpBanner.classList.remove('alert-error');
+      nbpBanner.classList.add('alert-warn');
+      nbpTitle.textContent = data.externalError ? 'External NBP API Unavailable' : 'Using Test Substitute / Cached Rates';
+      nbpMsg.textContent = `${data.source}. Last retrieved: ${new Date(data.ratesPublishedAt).toLocaleString()}.`;
+      cue.textContent = `⚠️ Fallback Rates • Retrieved ${new Date(data.ratesPublishedAt).toLocaleTimeString()}`;
+    } else {
+      cue.textContent = `Live NBP Rates (${data.effectiveDate || 'Today'}) • Updated ${new Date(state.ratesCachedAt).toLocaleTimeString()}`;
+    }
   } catch (err) {
-    if (err.isNetworkError && state.rates.length > 0) {
+    if (err.status === 503) {
+      nbpBanner.classList.remove('hidden');
+      nbpBanner.classList.remove('alert-warn');
+      nbpBanner.classList.add('alert-error');
+      nbpTitle.textContent = 'External NBP API Failure (HTTP 503)';
+      nbpMsg.textContent = `${err.message} Displaying last locally cached rates if available.`;
+      cue.textContent = '⛔ External NBP API Unreachable (503)';
+      if (state.rates.length > 0) renderRates();
+    } else if (err.isNetworkError && state.rates.length > 0) {
       renderRates();
       const cachedLabel = state.ratesCachedAt ? new Date(state.ratesCachedAt).toLocaleTimeString() : 'earlier';
       cue.textContent = `⚠️ Offline — Showing rates cached at ${cachedLabel}`;
@@ -421,6 +482,75 @@ async function loadRates() {
   } finally {
     spinner.classList.add('hidden');
   }
+}
+
+async function loadRateHistory() {
+  const currency = document.getElementById('selectHistoryCurrency').value;
+  const days = document.getElementById('selectHistoryDays').value;
+  const cue = document.getElementById('historyChartCue');
+  const container = document.getElementById('historyChartContainer');
+  const stats = document.getElementById('historyChartStats');
+
+  cue.textContent = `Loading ${days}-day ${currency} trend...`;
+
+  const qs = state.simulateNbpFailure ? '&simulateFailure=1&strictExternal=1' : '';
+
+  try {
+    const data = await apiRequest(`/rates/history?currency=${currency}&days=${days}${qs}`, 'GET');
+    renderHistoryChart(data.points || [], currency);
+    cue.textContent = data.isCachedFallback
+      ? `⚠️ Cached/Substitute ${currency} (${data.startDate} → ${data.endDate})`
+      : `Live NBP ${currency} (${data.startDate} → ${data.endDate})`;
+  } catch (err) {
+    if (err.status === 503) {
+      cue.textContent = '⛔ External NBP Historical Data Unavailable (503)';
+      container.innerHTML = `<span style="color:#991b1b; font-size:8pt; font-weight:600;">External NBP API failed for ${currency} history.</span>`;
+      stats.innerHTML = '';
+    } else if (err.isNetworkError) {
+      cue.textContent = '⚠️ Offline — Cannot fetch historical trend';
+    } else {
+      cue.textContent = `Error: ${err.message}`;
+    }
+  }
+}
+
+function renderHistoryChart(points, currency) {
+  const container = document.getElementById('historyChartContainer');
+  const stats = document.getElementById('historyChartStats');
+
+  if (!points || points.length === 0) {
+    container.innerHTML = '<span style="color:#64748b; font-size:8pt;">No historical points available.</span>';
+    stats.innerHTML = '';
+    return;
+  }
+
+  const rates = points.map(p => p.rate);
+  const minVal = Math.min(...rates);
+  const maxVal = Math.max(...rates);
+  const latest = rates[rates.length - 1];
+  const range = maxVal - minVal || 0.01;
+
+  const width = 320;
+  const height = 78;
+  const pad = 8;
+
+  const coords = points.map((pt, idx) => {
+    const x = points.length === 1 ? width / 2 : pad + (idx / (points.length - 1)) * (width - pad * 2);
+    const y = height - pad - ((pt.rate - minVal) / range) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${width} ${height}" style="width:100%; height:100%;">
+      <polyline fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+    </svg>
+  `;
+
+  stats.innerHTML = `
+    <span>Min: ${minVal.toFixed(4)}</span>
+    <span>Latest ${currency}: <strong>${latest.toFixed(4)}</strong></span>
+    <span>Max: ${maxVal.toFixed(4)}</span>
+  `;
 }
 
 function renderRates() {
@@ -552,6 +682,10 @@ async function submitTradeAction() {
     } else if (err.isNetworkError) {
       errorTitle.textContent = 'Connection Interrupted — Outcome Unconfirmed';
       errorMsg.textContent = 'Could not reach server to confirm transaction. Refresh balances once back online before retrying.';
+      errorBox.classList.remove('hidden');
+    } else {
+      errorTitle.textContent = `Server Error (HTTP ${err.status})`;
+      errorMsg.textContent = err.message;
       errorBox.classList.remove('hidden');
     }
   } finally {
@@ -794,7 +928,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   loadLocalCache();
   updateAuthUI();
   await verifySignedInSessionOnStartup();
-  await loadRates();
+  await Promise.all([loadRates(), loadRateHistory()]);
   if (state.token) {
     await Promise.all([loadBalances(), loadHistory()]);
   }

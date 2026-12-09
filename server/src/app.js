@@ -28,14 +28,14 @@ const { createTransactionController } = require('./controllers/transactionContro
 // Router
 const { createRouter } = require('./router');
 
-function createServer(dbPath = config.dbPath) {
+function createServer(dbPath = config.dbPath, options = {}) {
   const db = getDatabase(dbPath);
 
   // Auto-seed initial test rates and user
   seedDatabase(db);
 
   // Instantiate services
-  const rateService = createRateService(db);
+  const rateService = createRateService(db, options.rateServiceOptions || {});
   const walletService = createWalletService(db);
   const tradeService = createTradeService(db);
   const transactionService = createTransactionService(db);

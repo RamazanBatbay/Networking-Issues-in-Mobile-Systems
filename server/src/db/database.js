@@ -38,6 +38,13 @@ function initSchema(db) {
   const schemaPath = path.join(__dirname, 'schema.sql');
   const sql = fs.readFileSync(schemaPath, 'utf-8');
   db.exec(sql);
+
+  // Safe migration for pre-existing databases lacking effective_date column
+  try {
+    db.exec('ALTER TABLE rates_cache ADD COLUMN effective_date TEXT;');
+  } catch {
+    // Column already exists
+  }
 }
 
 /**

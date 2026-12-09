@@ -97,7 +97,10 @@ async function runTests() {
       method: 'GET'
     });
     assert(ratesRes.statusCode === 200, 'Rates endpoint returns 200 OK');
-    assert(ratesRes.headers['cache-control'].includes('max-age=900'), 'Includes 15-minute Cache-Control header');
+    assert(
+      ratesRes.headers['cache-control'].includes('max-age=900') || ratesRes.headers['cache-control'].includes('no-cache'),
+      'Includes explicit Cache-Control header (max-age=900 live or no-cache fallback)'
+    );
     assert(Array.isArray(ratesRes.body.rates) && ratesRes.body.rates.length >= 4, 'Returns supported currencies (EUR, USD, GBP, CHF)');
     assert(ratesRes.body.rates[0].midRate > 0, 'Rates contain positive numerical exchange values');
     console.log(`    Sample rate: 1 ${ratesRes.body.rates[0].code} = ${ratesRes.body.rates[0].midRate} PLN`);

@@ -22,11 +22,12 @@
 
     <!-- NETWORK SIMULATION SWITCH (Course Resilience Requirement) -->
     <div class="network-sim-bar">
-      <span class="sim-label">Network Link:</span>
+      <span class="sim-label">Link:</span>
       <div class="sim-buttons">
-        <button class="sim-btn active" id="btnNetOnline" onclick="setNetworkState('online')">🟢 Online</button>
-        <button class="sim-btn" id="btnNetSlow" onclick="setNetworkState('slow')">🟡 Slow 3G</button>
-        <button class="sim-btn" id="btnNetOffline" onclick="setNetworkState('offline')">🔴 Offline</button>
+        <button class="sim-btn active" id="btnNetOnline" onclick="setNetworkState('online')">🟢 4G</button>
+        <button class="sim-btn" id="btnNetSlow" onclick="setNetworkState('slow')">🟡 3G</button>
+        <button class="sim-btn" id="btnNetOffline" onclick="setNetworkState('offline')">🔴 Off</button>
+        <button class="sim-btn" id="btnNbpToggle" onclick="toggleNbpOutage()" title="Toggle External NBP API Failure Simulation">🌐 NBP: OK</button>
       </div>
     </div>
 
@@ -65,7 +66,16 @@
             <h2 class="pane-title">Live Exchange Rates</h2>
             <p class="freshness-cue" id="ratesFreshnessCue">Connecting to service...</p>
           </div>
-          <button class="refresh-btn" id="btnRefreshRates" onclick="loadRates()" title="Refresh Rates">🔄</button>
+          <button class="refresh-btn" id="btnRefreshRates" onclick="loadRates(true)" title="Refresh Rates from NBP">🔄</button>
+        </div>
+
+        <!-- EXTERNAL NBP SOURCE FAILURE / FALLBACK ALERT -->
+        <div class="alert-box alert-warn hidden" id="nbpFailureBanner">
+          <span class="alert-icon">🌐</span>
+          <div class="alert-content">
+            <strong id="nbpFailureTitle">External NBP API Unavailable</strong>
+            <p id="nbpFailureMessage">Could not reach National Bank of Poland API. Showing cached substitute rates.</p>
+          </div>
         </div>
 
         <div class="loading-spinner hidden" id="ratesSpinner">
@@ -77,7 +87,35 @@
           <!-- Rate cards injected by JavaScript -->
         </div>
 
-        <div class="source-attribution">
+        <!-- HISTORICAL RATES SECTION (NBP Table A Series) -->
+        <div class="history-chart-card">
+          <div class="chart-header">
+            <div>
+              <h3 class="chart-title">Historical NBP Trend</h3>
+              <p class="freshness-cue" id="historyChartCue">Select currency &amp; window</p>
+            </div>
+            <div class="chart-controls">
+              <select class="mini-select" id="selectHistoryCurrency" onchange="loadRateHistory()">
+                <option value="EUR">EUR</option>
+                <option value="USD">USD</option>
+                <option value="GBP">GBP</option>
+                <option value="CHF">CHF</option>
+              </select>
+              <select class="mini-select" id="selectHistoryDays" onchange="loadRateHistory()">
+                <option value="7">7D</option>
+                <option value="15" selected>15D</option>
+                <option value="30">30D</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="historyChartContainer" class="chart-svg-wrap">
+            <!-- SVG sparkline injected by JS -->
+          </div>
+          <div class="chart-stats" id="historyChartStats"></div>
+        </div>
+
+        <div class="source-attribution" id="ratesSourceAttribution">
           Official rates proxied via Web Service Agent from <strong>National Bank of Poland (NBP API Tables A & C)</strong>.
         </div>
       </section>
