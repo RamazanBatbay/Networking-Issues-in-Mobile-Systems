@@ -245,9 +245,11 @@
 ```json
 {
   "targetCurrency": "EUR",
-  "targetAmount": 100.00
+  "targetAmount": 100.00,
+  "expectedVersion": 2
 }
 ```
+*(Note: `expectedVersion` is optional; when provided, the server breaks the trade with `409 STALE_WALLET_VERSION` if the authoritative wallet version changed concurrently.)*
 
 #### Responses:
 - **`200 OK`**:
@@ -264,6 +266,10 @@
       "PLN": 2064.45,
       "EUR": 100.00
     },
+    "versions": {
+      "PLN": 3,
+      "EUR": 2
+    },
     "idempotencyKey": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
     "executedAt": "2026-11-01T13:25:00.000Z"
   }
@@ -271,7 +277,7 @@
 - **`400 Bad Request`**: `{"error": "Insufficient PLN balance for this transaction."}`
 - **`401 Unauthorized`**: Missing, tampered, or expired JWT Bearer token.
 - **`403 Forbidden`**: Attempted cross-user `userId` spoofing or replaying another user's `X-Idempotency-Key`.
-- **`409 Conflict`**: `{"error": "Idempotency key was previously used with a different request payload."}`
+- **`409 Conflict`**: `STALE_WALLET_VERSION` (optimistic version mismatch) or `Idempotency key was previously used with a different request payload.`
 - **`428 Precondition Required`**: Missing `X-Idempotency-Key` header.
 
 ---

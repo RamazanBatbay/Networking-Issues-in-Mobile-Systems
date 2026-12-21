@@ -161,7 +161,16 @@ A primary requirement of this project is **explicit handling of unreliable mobil
     - Explicit external-data failure handling (`503 EXTERNAL_DATA_UNAVAILABLE` & fallback cues) shown in client UI
     - Client SVG historical trend chart (`7D` / `15D` / `30D`) and `🌐 NBP: OK / Down` outage simulator
     - 26-test automated NBP & M2 prototype test suite (`tests/test_lab08_nbp_m2.js`)
-- **M3 (Weeks 9–13)**: Network Resilience Engine (Timeout, Retry, Local Rate Cache, Offline Banners, Reconnection Sync, Idempotency Deduplication).
+- **M3 (Weeks 9–13): Network-Resilient Application [IN PROGRESS]**
+  - [x] **Lab 09**: Transactions & Consistency ([lab09_transactions_and_consistency.md](docs/lab09_transactions_and_consistency.md))
+    - Atomic SQLite `BEGIN IMMEDIATE` multi-wallet swaps with `ROUND(..., 4)` precision & `busy_timeout = 5000`
+    - Monotonic wallet `version` stamps & `409 STALE_WALLET_VERSION` optimistic break protection
+    - Competing concurrent request serialization (zero overdraft under parallel `Promise.all` BUY/SELL races)
+    - 16-test automated consistency & concurrency test suite (`tests/test_lab09_consistency.js`)
+  - [ ] **Lab 10**: Timeout, Loss, Errors and Retry
+  - [ ] **Lab 11**: Local Cache and Offline Mode
+  - [ ] **Lab 12**: Reconnection and Synchronisation
+  - [ ] **Lab 13**: Network-Failure Testing and M3 Submission
 - **M4 (Weeks 14–15)**: Integrated Final System, Testing Evidence Table, User Manual, Presentation, Live Demonstration.
 
 ---
@@ -183,6 +192,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 │   ├── lab06_client_service_communication.md    # Lab 06 Client communication & agent architecture analysis
 │   ├── lab07_registration_login_and_authorisation.md # Lab 07 Auth, access control & DATA ON AIR analysis
 │   ├── lab08_external_data_and_m2.md            # Lab 08 NBP API integration & M2 Prototype evidence
+│   ├── lab09_transactions_and_consistency.md    # Lab 09 ACID consistency, races & disconnection analysis
 │   └── diagrams/                                # Editable diagram files (Mermaid) + rendered SVGs
 │       ├── architecture_overview.mermaid / .svg
 │       ├── class_diagram.mermaid
@@ -210,6 +220,7 @@ A primary requirement of this project is **explicit handling of unreliable mobil
 └── tests/                                       # Integration & Network-Failure Test Scripts
     ├── README.md
     ├── test_lab07_auth.js                       # 29-test Auth, IDOR & Access Control suite
-    └── test_lab08_nbp_m2.js                     # 26-test NBP live/history/503 & M2 prototype suite
+    ├── test_lab08_nbp_m2.js                     # 26-test NBP live/history/503 & M2 prototype suite
+    └── test_lab09_consistency.js                # 16-test ACID, rollback, version & race suite
 ```
 

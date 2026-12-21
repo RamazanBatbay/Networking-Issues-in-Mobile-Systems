@@ -17,6 +17,7 @@ erDiagram
         INTEGER user_id FK "References USERS(id) ON DELETE CASCADE"
         VARCHAR(3) currency_code "ISO 4217 code: PLN, EUR, USD, GBP, CHF"
         NUMERIC(14_4) balance "Currency balance, CHECK (balance >= 0)"
+        INTEGER version "Monotonic optimistic version stamp"
         TIMESTAMP updated_at "Last balance alteration timestamp"
     }
 

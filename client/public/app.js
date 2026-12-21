@@ -662,9 +662,11 @@ async function submitTradeAction() {
   btnText.textContent = 'Processing Transaction with Service...';
 
   const endpoint = state.tradeType === 'BUY' ? '/trade/buy' : '/trade/sell';
+  const sourceCurr = state.tradeType === 'BUY' ? 'PLN' : currency;
+  const cachedSourceWallet = (state.wallets || []).find(w => w.currency === sourceCurr);
   const body = state.tradeType === 'BUY'
-    ? { targetCurrency: currency, targetAmount: amount }
-    : { sourceCurrency: currency, sourceAmount: amount };
+    ? { targetCurrency: currency, targetAmount: amount, expectedVersion: cachedSourceWallet?.version }
+    : { sourceCurrency: currency, sourceAmount: amount, expectedVersion: cachedSourceWallet?.version };
 
   try {
     const receipt = await apiRequest(endpoint, 'POST', body, true);
@@ -675,7 +677,12 @@ async function submitTradeAction() {
 
     await Promise.all([loadBalances(), loadHistory()]);
   } catch (err) {
-    if (err.isValidationError || err.isAuthError) {
+    if (err.status === 409 && err.data?.code === 'STALE_WALLET_VERSION') {
+      errorTitle.textContent = 'Stale Wallet Version — Operation Broken';
+      errorMsg.textContent = err.message;
+      errorBox.classList.remove('hidden');
+      loadBalances(); // Refresh stale local snapshot
+    } else if (err.isValidationError || err.isAuthError) {
       errorTitle.textContent = err.isAuthError ? 'Authorisation Rejected' : 'Validation Error';
       errorMsg.textContent = err.message;
       errorBox.classList.remove('hidden');
@@ -739,7 +746,7 @@ function renderWallets(wallets) {
     row.className = 'wallet-row';
     row.innerHTML = `
       <div>
-        <span class="wallet-currency">${w.currency}</span>
+        <span class="wallet-currency">${w.currency} <small style="color:#64748b; font-weight:500;">v${w.version || 1}</small></span>
         <div style="font-size: 7.5pt; color: #64748b;">≈ ${w.valueInPln.toFixed(2)} PLN</div>
       </div>
       <span class="wallet-balance">${w.balance.toFixed(w.currency === 'PLN' ? 2 : 4)}</span>

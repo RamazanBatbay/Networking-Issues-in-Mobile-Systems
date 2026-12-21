@@ -23,10 +23,11 @@ function getDatabase(dbFilePath = config.dbPath) {
 
   dbInstance = new DatabaseSync(dbFilePath);
 
-  // Configure SQLite pragmas for resilience and performance
+  // Configure SQLite pragmas for resilience, concurrency, and performance
   dbInstance.exec('PRAGMA foreign_keys = ON;');
   dbInstance.exec('PRAGMA journal_mode = WAL;');
   dbInstance.exec('PRAGMA synchronous = NORMAL;');
+  dbInstance.exec('PRAGMA busy_timeout = 5000;');
 
   // Run initial schema migration
   initSchema(dbInstance);
@@ -39,9 +40,14 @@ function initSchema(db) {
   const sql = fs.readFileSync(schemaPath, 'utf-8');
   db.exec(sql);
 
-  // Safe migration for pre-existing databases lacking effective_date column
+  // Safe migrations for pre-existing databases
   try {
     db.exec('ALTER TABLE rates_cache ADD COLUMN effective_date TEXT;');
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec('ALTER TABLE wallets ADD COLUMN version INTEGER NOT NULL DEFAULT 1;');
   } catch {
     // Column already exists
   }

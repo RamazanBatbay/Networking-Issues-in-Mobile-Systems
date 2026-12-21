@@ -18,12 +18,13 @@ CREATE TABLE IF NOT EXISTS users (
 -- Index for rapid email lookups during login
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 
--- 2. WALLETS Table (Virtual multi-currency balances per user)
+-- 2. WALLETS Table (Virtual multi-currency balances per user with version stamp)
 CREATE TABLE IF NOT EXISTS wallets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     currency_code TEXT NOT NULL,
     balance REAL NOT NULL DEFAULT 0.0000,
+    version INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT DEFAULT (datetime('now')),
     CONSTRAINT chk_positive_balance CHECK (balance >= 0),
     CONSTRAINT uq_user_currency UNIQUE (user_id, currency_code)
